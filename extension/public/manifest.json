@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "minimum_chrome_version": "116",
+  "name": "MozhiPin AI",
+  "description": "Every insight, pinned to its source.",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAszBHp0rqpXyAhh0zcU7HXqZTZODy6omWyOvEUkBuQAA+ZK8pkuQvPLHu+xgFZYK7WcLfXVWR1If/FUL22tOzEnyCdAswJ0zq9GOV4+wJbLwFfGrfNaNij3fZXxc5lfzl3SqucPdkTx+woU6iEqPeo4O8xu2tNGj2b5aiN7JOLmMlsqkwvu7PdGeV1guwxRKSszi9zMisncLnKRxNx1dIj3ngpDit7Bnx4tsWoQthzZK1VSLPdMci1msflmJG3v4JjxYrHRc3mYFRvnHFbMkeQKInOT3GPxpCDQwa50+rAU3mKIB5oNeoL2phLAaNNzNysJSt4/B9ny5L9rz+IOXK0QIDAQAB",
+  "icons": {
+    "16": "pin16.png",
+    "32": "pin32.png",
+    "48": "pin48.png",
+    "128": "pin128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Open MozhiPin AI"
+  },
+  "options_page": "workspace.html#settings",
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://127.0.0.1/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://127.0.0.1:8443; base-uri 'none'"
+  }
+}

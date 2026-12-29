@@ -1,0 +1,202 @@
+import { useState, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  LayoutDashboard,
+  History,
+  CloudUpload,
+  ListChecks,
+  Settings2,
+  ShieldCheck,
+  UserRound,
+  LogOut,
+  Menu,
+  ChevronRight,
+  Sun,
+  Moon,
+  X,
+} from "lucide-react";
+import { api } from "./api/client";
+import { Brand, Connection, Offline, Skeleton } from "./components/Common";
+import { Button } from "./components/ui/button";
+import { useApp } from "./hooks/state";
+import { Login } from "./pages/Login";
+import { Library, Actions } from "./pages/Library";
+import { Details } from "./pages/Details";
+import { Import } from "./pages/Import";
+import { Settings } from "./pages/Settings";
+import "./style.css";
+
+const nav = [
+  ["dashboard", "Dashboard", LayoutDashboard],
+  ["import", "Import recording", CloudUpload],
+  ["history", "Session history", History],
+  ["actions", "Action items", ListChecks],
+  ["settings", "Settings", Settings2],
+  ["account", "Account", UserRound],
+  ["privacy", "Privacy & retention", ShieldCheck],
+] as const;
+function App() {
+  const state = useApp(),
+    { login, user, online, save } = state;
+  const [route, setRoute] = useState(location.hash.slice(1) || "dashboard"),
+    [menu, setMenu] = useState(false);
+  const [page, id] = route.split("/");
+  const name =
+    nav.find((n) => n[0] === page)?.[1] ||
+    (page === "session" ? "Session details" : "Dashboard");
+  useEffect(() => {
+    function navigate() {
+      setMenu(false);
+      setRoute(location.hash.slice(1) || "dashboard");
+      window.scrollTo(0, 0);
+      document.querySelector("main")?.focus();
+    }
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
+  useEffect(() => {
+    document.title = (login ? name : "Sign in") + " · MozhiPin AI";
+  }, [name, login]);
+  async function logout() {
+    if (!login) return;
+    const request = api("/auth/logout", login.token, "POST").catch(() => {});
+    await chrome.storage.session.remove("login");
+    location.hash = "dashboard";
+    await request;
+  }
+  if (login === undefined) return <Skeleton />;
+  if (!login) return <Login online={online} />;
+  const token = login.token;
+  const content = !user ? (
+    online === false ? (
+      <Offline />
+    ) : (
+      <Skeleton />
+    )
+  ) : page === "import" ? (
+    <Import token={token} prefs={state.prefs} user={user} />
+  ) : page === "session" && id && /^[a-f\d-]{36}$/.test(id) ? (
+    <Details id={id} token={token} />
+  ) : page === "actions" ? (
+    <Actions />
+  ) : ["settings", "privacy", "account"].includes(page) ? (
+    <Settings state={state} page={page} />
+  ) : (
+    <Library token={token} history={page === "history"} />
+  );
+  return (
+    <div
+      className="shell"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setMenu(false);
+      }}
+    >
+      <aside className={menu ? "opened" : ""}>
+        <div className="flex justify-between items-center">
+          <Brand />
+          <Button
+            className="mobile"
+            variant="ghost"
+            size="icon"
+            aria-label="Close menu"
+            onClick={() => setMenu(false)}
+          >
+            <X />
+          </Button>
+        </div>
+        <nav>
+          {nav.map(([key, title, Icon], i) => (
+            <div key={key}>
+              {(i === 0 || i === 4) && (
+                <p>{i === 0 ? "Workspace" : "Personal"}</p>
+              )}
+              <a
+                href={"#" + key}
+                aria-current={
+                  page === key || (key === "history" && page === "session")
+                    ? "page"
+                    : undefined
+                }
+                onClick={() => setMenu(false)}
+              >
+                <Icon />
+                {title}
+              </a>
+            </div>
+          ))}
+        </nav>
+        <div className="profile">
+          <a href="#account">
+            <span className="avatar">
+              {user?.username.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="truncate">
+              <b>{user?.username}</b>
+              <small>Local account</small>
+            </div>
+          </a>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={logout}
+          >
+            <LogOut />
+          </Button>
+        </div>
+      </aside>
+      {menu && (
+        <button
+          className="scrim"
+          aria-label="Dismiss menu"
+          onClick={() => setMenu(false)}
+        />
+      )}
+      <div className="min-w-0">
+        <header>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="mobile"
+            onClick={() => setMenu(true)}
+            aria-label="Open menu"
+          >
+            <Menu />
+          </Button>
+          <div className="crumb">
+            <span>Workspace</span>
+            <ChevronRight size={15} />
+            <b>{name}</b>
+          </div>
+          <Connection online={online} />
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Switch theme"
+            onClick={() =>
+              save({
+                theme: document.documentElement.classList.contains("dark")
+                  ? "light"
+                  : "dark",
+              })
+            }
+          >
+            <Moon className="moon" />
+            <Sun className="sun" />
+          </Button>
+        </header>
+        <main
+          tabIndex={-1}
+          className={
+            ["dashboard", "history", "actions"].includes(page) ? "" : "narrow"
+          }
+          key={token + route}
+        >
+          {content}
+        </main>
+      </div>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

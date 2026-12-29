@@ -1,0 +1,35 @@
+{
+  "hardware": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.16",
+    "logical_cpus": 9,
+    "architecture": "x86_64",
+    "cuda_devices": null,
+    "nvidia": null,
+    "packages": {
+      "faster-whisper": null,
+      "ctranslate2": null,
+      "llama-cpp-python": null
+    }
+  },
+  "counts": {
+    "english": 0,
+    "malayalam": 0,
+    "mixed": 0
+  },
+  "experiments": {
+    "asr_cpu": {
+      "skipped": "Model or required inputs not supplied"
+    },
+    "asr_cuda": {
+      "skipped": "Model or required inputs not supplied"
+    },
+    "llm_cpu": {
+      "skipped": "Model or required inputs not supplied"
+    },
+    "llm_cuda": {
+      "skipped": "Model or required inputs not supplied"
+    }
+  },
+  "process_peak_rss_kib": 14464
+}
