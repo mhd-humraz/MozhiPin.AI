@@ -1,0 +1,92 @@
+{
+  "model": "small",
+  "device": "cpu",
+  "load_s": 5.116,
+  "cuda_devices": 0,
+  "synthetic": true,
+  "runs": [
+    {
+      "hint": "en",
+      "seconds": 4.758,
+      "wall_s": 6.306,
+      "rtf": 1.325,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4560,
+          "speaker": "Unknown",
+          "text": "The database assignment is due next Monday. Please submit your report before class.",
+          "uncertain": false,
+          "recognition": {
+            "model": "small",
+            "device": "cpu",
+            "language": "en",
+            "probability": 1.0,
+            "avg_logprob": -0.25315361883905196,
+            "no_speech": 0.017125220969319344,
+            "compression": 1.0246913580246915,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "hint": "ml",
+      "seconds": 4.258,
+      "wall_s": 96.123,
+      "rtf": 22.574,
+      "segments": []
+    },
+    {
+      "hint": "mixed",
+      "seconds": 4.303,
+      "wall_s": 7.494,
+      "rtf": 1.742,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4180,
+          "speaker": "Unknown",
+          "text": "Are you passing the large? Please submit the database assignment, Class Silveram.",
+          "uncertain": true,
+          "recognition": {
+            "model": "small",
+            "device": "cpu",
+            "language": "en",
+            "probability": 0.7481234669685364,
+            "avg_logprob": -0.904088578726116,
+            "no_speech": 0.30826976895332336,
+            "compression": 1.0125,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "hint": "auto",
+      "seconds": 4.758,
+      "wall_s": 10.891,
+      "rtf": 2.289,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4560,
+          "speaker": "Unknown",
+          "text": "The database assignment is due next Monday. Please submit your report before class.",
+          "uncertain": false,
+          "recognition": {
+            "model": "small",
+            "device": "cpu",
+            "language": "en",
+            "probability": 0.9595016241073608,
+            "avg_logprob": -0.25315361883905196,
+            "no_speech": 0.017125220969319344,
+            "compression": 1.0246913580246915,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    }
+  ],
+  "peak_rss_kib": 1255712
+}

@@ -6,6 +6,17 @@ export default defineConfig({
   base: "./",
   build: {
     target: "chrome116",
-    rollupOptions: { input: ["popup.html", "workspace.html"] },
+    rollupOptions: {
+      input: [
+        "popup.html",
+        "workspace.html",
+        "offscreen.html",
+        "src/capture/worker.ts",
+      ],
+      output: {
+        entryFileNames: (chunk) =>
+          chunk.name === "worker" ? "worker.js" : "assets/[name]-[hash].js",
+      },
+    },
   },
 });

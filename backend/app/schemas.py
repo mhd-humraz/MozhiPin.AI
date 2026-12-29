@@ -43,7 +43,13 @@ class Intake(Input):
     time_zone: str = Field(max_length=64)
     language: Literal["auto", "en", "ml", "mixed"]
     consent: StrictBool
-    notice_version: Literal["1"]
+    notice_version: Literal["1", "2"]
+    source: Literal["import", "tab"] = "import"
+    source_host: str | None = Field(
+        default=None, max_length=253, pattern=r"^[a-zA-Z0-9.:-]+$"
+    )
+    interrupted: StrictBool = False
+    confirmed_at: datetime | None = None
     retention_days: Days | None = None
 
     @field_validator("title")
@@ -65,6 +71,16 @@ class Intake(Input):
     @model_validator(mode="after")
     def local_time(self):
         # The form supplies a wall-clock time in the named IANA zone.
+        if self.source == "tab":
+            if (
+                not self.source_host
+                or self.notice_version != "2"
+                or not self.confirmed_at
+                or not self.confirmed_at.tzinfo
+            ):
+                raise ValueError("consent")
+        elif self.source_host or self.interrupted or self.confirmed_at:
+            raise ValueError("source")
         if not self.consent:
             raise ValueError("consent")
         if self.recorded_at.year < 1900 or self.recorded_at.year > 9998:

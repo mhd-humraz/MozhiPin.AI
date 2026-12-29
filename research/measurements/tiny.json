@@ -1,0 +1,110 @@
+{
+  "model": "tiny",
+  "device": "cpu",
+  "load_s": 0.99,
+  "cuda_devices": 0,
+  "synthetic": true,
+  "runs": [
+    {
+      "hint": "en",
+      "seconds": 4.758,
+      "wall_s": 4.701,
+      "rtf": 0.988,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4720,
+          "speaker": "Unknown",
+          "text": "The NATO-Mesa Simon 10 next Monday, please submit your report before class.",
+          "uncertain": false,
+          "recognition": {
+            "model": "tiny",
+            "device": "cpu",
+            "language": "en",
+            "probability": 1.0,
+            "avg_logprob": -0.6518434762954712,
+            "no_speech": 0.0315193310379982,
+            "compression": 0.9375,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "hint": "ml",
+      "seconds": 4.258,
+      "wall_s": 1.165,
+      "rtf": 0.274,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4160,
+          "speaker": "Unknown",
+          "text": "阿Du, Atsingalar, Chakla, Silmaram, Linga Luvipustagam, Klomdumaram",
+          "uncertain": true,
+          "recognition": {
+            "model": "tiny",
+            "device": "cpu",
+            "language": "ml",
+            "probability": 1.0,
+            "avg_logprob": -1.2216980589760675,
+            "no_speech": 0.45883798599243164,
+            "compression": 0.9855072463768116,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "hint": "mixed",
+      "seconds": 4.303,
+      "wall_s": 5.184,
+      "rtf": 1.205,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4280,
+          "speaker": "Unknown",
+          "text": "Er du attinger lardt, at længe det med til mig til mig til sigen, men klar selv mademm.",
+          "uncertain": true,
+          "recognition": {
+            "model": "tiny",
+            "device": "cpu",
+            "language": "en",
+            "probability": 0.19911126792430878,
+            "avg_logprob": -1.2604224465110085,
+            "no_speech": 0.1727106124162674,
+            "compression": 1.1282051282051282,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "hint": "auto",
+      "seconds": 4.758,
+      "wall_s": 2.687,
+      "rtf": 0.565,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4720,
+          "speaker": "Unknown",
+          "text": "The NATO-Mesa Simon 10 next Monday, please submit your report before class.",
+          "uncertain": false,
+          "recognition": {
+            "model": "tiny",
+            "device": "cpu",
+            "language": "en",
+            "probability": 0.26931288838386536,
+            "avg_logprob": -0.6518434762954712,
+            "no_speech": 0.0315193310379982,
+            "compression": 0.9375,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    }
+  ],
+  "peak_rss_kib": 348972
+}

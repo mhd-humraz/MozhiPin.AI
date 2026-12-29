@@ -1,0 +1,21 @@
+> mozhipin-ai@0.2.0 test
+> node --import tsx --test tests/*.test.ts
+
+✔ denial, missing consent and stale selected tab never start a stream (38.028333ms)
+✔ popup closure, tab switching, worker restart, playback routing and ordered final chunk (57.563773ms)
+✔ navigation and closure mark incomplete and require review (17.698859ms)
+✔ logout stops capture and restricts recovery to the owner (8.587924ms)
+✔ discard removes all stored chunks (5.591883ms)
+✔ stale recording recovery and 24 hour expiry (3.003537ms)
+✔ lost upload receipt keeps local chunks and retries without reupload (14.155246ms)
+✔ automatic source loss waits for the last data event (66.706515ms)
+✔ authenticated playback, seeking, active highlighting, editing, search and historical review (952.994954ms)
+✔ failed event stream falls back to authenticated job polling (1.91679ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3346.406857

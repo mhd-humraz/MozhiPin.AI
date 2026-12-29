@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import shutil
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -11,8 +11,9 @@ from sqlalchemy import text
 from starlette.exceptions import HTTPException
 
 from .config import settings
-from .routes import auth, sessions
+from .routes import auth, processing, sessions, transcripts
 from .services.auth import DB
+from .services.queue import dispatch
 from .services.storage import sweep
 
 log = logging.getLogger("mozhipin")
@@ -27,6 +28,15 @@ async def maintenance():
             log.error("Retention sweep failed")
 
 
+async def deliveries():
+    while True:
+        try:
+            await asyncio.to_thread(dispatch)
+        except Exception:
+            log.warning("Delivery unavailable. Queued jobs will retry.")
+        await asyncio.sleep(3)
+
+
 @asynccontextmanager
 async def lifespan(app):
     for tool in ["ffmpeg", "ffprobe"]:
@@ -35,13 +45,15 @@ async def lifespan(app):
     settings.media.mkdir(mode=0o700, parents=True, exist_ok=True)
     settings.media.chmod(0o700)
     await asyncio.to_thread(sweep)
-    task = asyncio.create_task(maintenance())
+    tasks = [asyncio.create_task(maintenance())]
+    if settings.broker:
+        tasks.append(asyncio.create_task(deliveries()))
     try:
         yield
     finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 app = FastAPI(
@@ -54,6 +66,8 @@ app = FastAPI(
 prefix = "/api/v1"
 app.include_router(auth.router, prefix=prefix)
 app.include_router(sessions.router, prefix=prefix)
+app.include_router(processing.router, prefix=prefix)
+app.include_router(transcripts.router, prefix=prefix)
 
 
 def error(request, status, code, message):

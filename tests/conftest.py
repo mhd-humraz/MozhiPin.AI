@@ -18,8 +18,15 @@ sys.path.insert(0, str(root / "backend"))
 
 @pytest.fixture(scope="session")
 def service(tmp_path_factory):
-    from app.config import settings
+    import os
 
+    from app.config import settings
+    from pydantic import SecretStr
+
+    settings.redis_password = None
+    settings.redis_url = (
+        SecretStr(os.environ["TEST_REDIS_URL"]) if os.getenv("TEST_REDIS_URL") else None
+    )
     base = create_engine(settings.url)
     schema = "test_" + uuid4().hex
     with base.begin() as c:

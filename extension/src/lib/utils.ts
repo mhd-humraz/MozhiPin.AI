@@ -41,3 +41,10 @@ export const describe = (error: unknown) =>
   error instanceof Error
     ? error.message
     : "Something went wrong. Please try again.";
+
+export function clock(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return [Math.floor(s / 60), s % 60]
+    .map((v) => String(v).padStart(2, "0"))
+    .join(":");
+}

@@ -25,9 +25,7 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as p:
     try:
         page = context.new_page()
         page.goto(origin + "popup.html")
-        expect(
-            page.get_by_text("Tab recording unavailable until Phase 2")
-        ).to_be_visible()
+        expect(page.get_by_text("Tab sound only", exact=False)).to_be_visible()
         with context.expect_page(timeout=8000) as new_page:
             page.get_by_text("Open workspace").click()
         workspace = new_page.value

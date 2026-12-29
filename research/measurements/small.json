@@ -1,0 +1,110 @@
+{
+  "model": "small",
+  "device": "cpu",
+  "load_s": 4.228,
+  "cuda_devices": 0,
+  "synthetic": true,
+  "runs": [
+    {
+      "hint": "en",
+      "seconds": 4.758,
+      "wall_s": 6.46,
+      "rtf": 1.358,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4560,
+          "speaker": "Unknown",
+          "text": "The database assignment is due next Monday. Please submit your report before class.",
+          "uncertain": false,
+          "recognition": {
+            "model": "small",
+            "device": "cpu",
+            "language": "en",
+            "probability": 1.0,
+            "avg_logprob": -0.262282305293613,
+            "no_speech": 0.017125220969319344,
+            "compression": 1.0246913580246915,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "hint": "ml",
+      "seconds": 4.258,
+      "wall_s": 16.923,
+      "rtf": 3.974,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4220,
+          "speaker": "Unknown",
+          "text": "आदु आचिंग लार्चा ख्लासिल बारनेम, निन्योगे पुस्तडम कोंधु बारणेम.",
+          "uncertain": true,
+          "recognition": {
+            "model": "small",
+            "device": "cpu",
+            "language": "ml",
+            "probability": 1.0,
+            "avg_logprob": -0.7981526572982987,
+            "no_speech": 0.7539941072463989,
+            "compression": 1.4824561403508771,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "hint": "mixed",
+      "seconds": 4.303,
+      "wall_s": 5.613,
+      "rtf": 1.304,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4180,
+          "speaker": "Unknown",
+          "text": "Are you passing the large? Please submit the database assignment, Class Silveram.",
+          "uncertain": true,
+          "recognition": {
+            "model": "small",
+            "device": "cpu",
+            "language": "en",
+            "probability": 0.7481234669685364,
+            "avg_logprob": -0.9119532672982467,
+            "no_speech": 0.30826976895332336,
+            "compression": 1.0125,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "hint": "auto",
+      "seconds": 4.758,
+      "wall_s": 6.315,
+      "rtf": 1.327,
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 4560,
+          "speaker": "Unknown",
+          "text": "The database assignment is due next Monday. Please submit your report before class.",
+          "uncertain": false,
+          "recognition": {
+            "model": "small",
+            "device": "cpu",
+            "language": "en",
+            "probability": 0.9595016241073608,
+            "avg_logprob": -0.262282305293613,
+            "no_speech": 0.017125220969319344,
+            "compression": 1.0246913580246915,
+            "window_start_ms": 0
+          }
+        }
+      ]
+    }
+  ],
+  "peak_rss_kib": 703548
+}

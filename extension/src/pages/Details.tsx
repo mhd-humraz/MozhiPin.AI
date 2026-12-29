@@ -10,6 +10,7 @@ import {
   languages,
 } from "../lib/utils";
 import { Heading, Notice, Skeleton, ArrowLink } from "../components/Common";
+import { Processing } from "../components/Processing";
 import { Button } from "../components/ui/button";
 
 export function Details({ id, token }: { id: string; token: string }) {
@@ -60,7 +61,7 @@ export function Details({ id, token }: { id: string; token: string }) {
     ["Language", languages[item.language]],
     ["Recorded", date(item.recorded_at, item.time_zone)],
     ["Time zone", item.time_zone],
-    ["Source", "File import"],
+    ["Source", item.source_host ? "Tab · " + item.source_host : "File import"],
     ["Permission confirmed", date(item.consented_at)],
     ...(m
       ? [
@@ -77,15 +78,26 @@ export function Details({ id, token }: { id: string; token: string }) {
       <Heading
         title={item.title}
         sub={
-          m
-            ? "Audio validated and stored locally."
-            : "Incomplete upload. This entry expires within 24 hours."
+          item.interrupted
+            ? "Incomplete tab recording. Check the saved portion."
+            : m
+              ? "Audio validated and stored locally."
+              : "Incomplete upload. This entry expires within 24 hours."
         }
       >
         <span className={m ? "badge" : "badge waiting"}>
-          {m ? "Imported" : "Incomplete"}
+          {m
+            ? item.interrupted
+              ? "Interrupted"
+              : item.source_host
+                ? "Recorded"
+                : "Imported"
+            : "Incomplete"}
         </span>
       </Heading>
+      {m && (
+        <Processing token={token} path={path} interrupted={item.interrupted} />
+      )}
       <section className="panel padded stack">
         <h2>
           <FileAudio2 />

@@ -47,7 +47,9 @@ def view(item):
         created_at=item.created_at,
         retention_until=item.retention_until,
         state=item.state,
-        source="import",
+        source="tab" if item.source_host else "import",
+        source_host=item.source_host,
+        interrupted=item.interrupted,
         media=dict(
             id=media.id,
             format=media.format,
@@ -67,7 +69,21 @@ def view(item):
 def create(body: Intake, auth: Auth, db: DB, idempotency_key: UUID = Header()):
     fingerprint = digest(body.model_dump_json())
     created = now()
-    values = body.model_dump(exclude={"consent", "notice_version", "retention_days"})
+    values = body.model_dump(
+        exclude={
+            "consent",
+            "notice_version",
+            "retention_days",
+            "source",
+            "confirmed_at",
+        }
+    )
+    if body.confirmed_at and not created - timedelta(
+        hours=25
+    ) <= body.confirmed_at <= created + timedelta(minutes=5):
+        raise Problem(
+            422, "consent", "Recording permission is outside the recovery period."
+        )
     statement = insert(Session).values(
         **values,
         owner_id=auth.user_id,
@@ -88,7 +104,8 @@ def create(body: Intake, auth: Auth, db: DB, idempotency_key: UUID = Header()):
                 session_id=sid,
                 actor_id=auth.user_id,
                 notice_version=body.notice_version,
-                source="import",
+                source=body.source,
+                created_at=body.confirmed_at or created,
             )
         )
         db.add(Audit(actor_id=auth.user_id, session_id=sid, event="consent"))
@@ -156,7 +173,7 @@ def finalize(db, actor, login_id, sid, temp, key, sha, size, extension, metadata
     path = media_path(key)
     os.replace(temp, path)
     item.media = Media(storage_key=key, sha256=sha, size_bytes=size, **metadata)
-    item.state = "imported"
+    item.state = "incomplete" if item.interrupted else "imported"
     db.add(Audit(actor_id=actor, session_id=sid, event="import"))
     db.commit()
     return view(item)

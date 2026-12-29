@@ -1,5 +1,6 @@
 // JSDOM supplies the DOM. The only simulated application dependencies are Chrome
 // extension APIs. Requests use the live test server with an ephemeral certificate.
+import "fake-indexeddb/auto";
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -71,6 +72,12 @@ function area() {
 }
 let worker, created;
 globalThis.chrome = {
+  action: {
+    setBadgeText: async () => {},
+    setBadgeBackgroundColor: async () => {},
+  },
+  alarms: { create: async () => {}, onAlarm: { addListener() {} } },
+  offscreen: {},
   storage: {
     session: area(),
     local: area(),
@@ -81,12 +88,16 @@ globalThis.chrome = {
   },
   runtime: {
     id,
+    getContexts: async () => [],
+    ContextType: { OFFSCREEN_DOCUMENT: "OFFSCREEN_DOCUMENT" },
     getURL: (path) => "chrome-extension://" + id + "/" + path,
     onMessage: { addListener: (fn) => (worker = fn) },
     sendMessage: (message) =>
       new Promise((resolve) => worker(message, { id }, resolve)),
   },
   tabs: {
+    onRemoved: { addListener() {} },
+    onUpdated: { addListener() {} },
     query: async () => [{ url: "https://example.org", title: "A lecture" }],
     create: async ({ url }) => {
       created = url;
@@ -162,7 +173,7 @@ async function run() {
   document.body.insertAdjacentHTML("beforeend", '<div id="root"></div>');
   await mount("popup");
   await screen.findByText("A lecture");
-  await screen.findByText(/unavailable until Phase 2/);
+  await screen.findByText(/Tab sound only/);
   window.close = () => {};
   await click("Open workspace");
   assert(created.endsWith("workspace.html#dashboard"));

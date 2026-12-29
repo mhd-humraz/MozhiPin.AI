@@ -1,6 +1,6 @@
 import type { Mode, Language } from "../lib/utils";
 export const API = "https://127.0.0.1:8443/api/v1";
-export type User = { username: string; retention_days: number };
+export type User = { id: string; username: string; retention_days: number };
 export type Login = { token: string; expires_at: string; account: User };
 export type Recording = {
   id: string;
@@ -11,11 +11,15 @@ export type Recording = {
   language: Language;
   mode: Mode;
   state: string;
+  source: string;
+  source_host: string | null;
+  interrupted: boolean;
   retention_until: string;
   consented_at: string;
   notice_version: string;
   media: null | {
     duration_ms: number;
+    validated: boolean;
     format: string;
     codec: string;
     size_bytes: number;
@@ -32,6 +36,14 @@ async function expire(token?: string) {
       ?.token === token
   )
     await chrome.storage.session.remove("login");
+}
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 export async function api<T>(
   path: string,
@@ -56,7 +68,11 @@ export async function api<T>(
   });
   const data = await res.json();
   if (res.status === 401) await expire(token);
-  if (!res.ok) throw Error(data.message || "Request failed. Please retry.");
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      data.message || "Request failed. Please retry.",
+    );
   return data;
 }
 export function upload(

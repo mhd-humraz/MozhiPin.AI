@@ -24,6 +24,7 @@ import { Library, Actions } from "./pages/Library";
 import { Details } from "./pages/Details";
 import { Import } from "./pages/Import";
 import { Settings } from "./pages/Settings";
+import { Preview } from "./pages/Preview";
 import "./style.css";
 
 const nav = [
@@ -43,7 +44,11 @@ function App() {
   const [page, id] = route.split("/");
   const name =
     nav.find((n) => n[0] === page)?.[1] ||
-    (page === "session" ? "Session details" : "Dashboard");
+    (page === "session"
+      ? "Session details"
+      : page === "preview"
+        ? "Review recording"
+        : "Dashboard");
   useEffect(() => {
     function navigate() {
       setMenu(false);
@@ -73,6 +78,8 @@ function App() {
     ) : (
       <Skeleton />
     )
+  ) : page === "preview" ? (
+    <Preview owner={user.id} token={token} />
   ) : page === "import" ? (
     <Import token={token} prefs={state.prefs} user={user} />
   ) : page === "session" && id && /^[a-f\d-]{36}$/.test(id) ? (

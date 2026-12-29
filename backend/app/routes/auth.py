@@ -16,7 +16,7 @@ dummy = hasher.hash(token_urlsafe(32))
 
 
 def profile(user):
-    return dict(username=user.username, retention_days=user.retention_days)
+    return dict(id=user.id, username=user.username, retention_days=user.retention_days)
 
 
 @router.post("/login")

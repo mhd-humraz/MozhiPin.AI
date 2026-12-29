@@ -39,8 +39,18 @@ function Rows({ items }: { items: Recording[] }) {
             <span className="text-muted tabular-nums">
               {row.media && duration(row.media.duration_ms)}
             </span>
-            <span className={row.media ? "badge" : "badge waiting"}>
-              {row.media ? "Imported" : "Incomplete"}
+            <span
+              className={
+                row.media && !["failed", "incomplete"].includes(row.state)
+                  ? "badge capitalize"
+                  : "badge waiting capitalize"
+              }
+            >
+              {!row.media
+                ? "Incomplete"
+                : row.state === "imported" && row.source_host
+                  ? "Recorded"
+                  : row.state}
             </span>
             <ChevronRight size={17} className="text-muted" />
           </a>

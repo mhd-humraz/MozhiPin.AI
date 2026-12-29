@@ -69,7 +69,7 @@ export function Import({
       recorded_at,
       consent,
       retention_days: Number(days),
-      notice_version: "1",
+      notice_version: "2",
     };
     const payload = JSON.stringify(body);
     if (previous.current.payload !== payload)
@@ -186,9 +186,9 @@ export function Import({
               <b>Private local storage</b>
             </div>
             <p>
-              The service validates your file locally. No AI processing starts
-              in this phase. The recording expires after the selected number of
-              days from import.
+              The service validates your file locally. Transcription only starts
+              when you select Process recording. The recording expires after the
+              selected number of days from import.
             </p>
             <label className="inline-days">
               Keep for{" "}

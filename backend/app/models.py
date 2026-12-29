@@ -60,6 +60,8 @@ class Session(Record):
     owner: Mapped[User] = relationship(back_populates="sessions")
     request_id: Mapped[UUID]
     request_hash: Mapped[str]
+    source_host: Mapped[str | None]
+    interrupted: Mapped[bool] = column(server_default="false")
     title: Mapped[str]
     mode: Mapped[str]
     recorded_at: Mapped[datetime]
@@ -137,6 +139,7 @@ class Segment(Record):
     speaker: Mapped[str | None]
     text: Mapped[str]
     uncertain: Mapped[bool]
+    recognition: Mapped[dict] = column(JSONB, server_default="{}")
     __table_args__ = (
         Unique("revision_id", "id"),
         Unique("revision_id", "position"),
@@ -225,7 +228,18 @@ class Job(Record):
     request_id: Mapped[UUID]
     stage: Mapped[str]
     state: Mapped[str] = column(index=True)
-    __table_args__ = (Unique("session_id", "request_id"), Unique("session_id", "id"))
+    progress: Mapped[int] = column(server_default="0")
+    attempt: Mapped[int] = column(server_default="0")
+    error: Mapped[str | None]
+    lease: Mapped[UUID | None]
+    due: Mapped[datetime] = column(server_default=func.now(), index=True)
+    checkpoint: Mapped[dict] = column(JSONB, server_default="{}")
+    __table_args__ = (
+        Unique("session_id", "request_id"),
+        Unique("session_id", "id"),
+        Unique("session_id", name="one_transcription"),
+        Check("progress BETWEEN 0 AND 100", name="job_progress"),
+    )
 
 
 class ModelRun(Record):

@@ -690,3 +690,123 @@ dialog::backdrop,
     transition: none !important;
   }
 }
+
+.popup .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.popup .check {
+  font-size: 12px;
+}
+.popup .modes label,
+.popup select {
+  height: 39px;
+}
+.recStatus {
+  background: var(--soft);
+  padding: 15px;
+  border-radius: 14px;
+}
+.recStatus strong {
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.recStatus meter {
+  display: block;
+  width: 100%;
+  height: 19px;
+  margin: 7px 0;
+  accent-color: #14b8a6;
+}
+.player {
+  position: sticky;
+  top: 10px;
+  z-index: 2;
+  padding: 14px;
+  box-shadow: 0 4px 16px #0f172a0a;
+}
+.player select {
+  width: 90px;
+  margin: 0;
+}
+.player audio {
+  height: 42px;
+}
+.transcript {
+  overflow: hidden;
+}
+.transcript .filters select {
+  width: min(100%, 255px);
+}
+.turn {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 40px;
+  align-items: start;
+  gap: 12px;
+  padding: 19px 21px;
+  border-left: 3px solid transparent;
+}
+.turn.speaking {
+  background: var(--lilac);
+  border-left-color: var(--accent);
+}
+.timestamp {
+  color: var(--accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  padding-top: 2px;
+}
+.turntext {
+  display: block;
+  text-align: start;
+  white-space: pre-wrap;
+  line-height: 1.95;
+  font-size: 15px;
+  margin-top: 7px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.turntext:hover,
+.timestamp:hover {
+  text-decoration: underline;
+}
+.turn .original {
+  font-size: 13px;
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 2px solid var(--input);
+  overflow-wrap: anywhere;
+}
+.turn textarea {
+  display: block;
+  margin-top: 6px;
+  border: 1px solid var(--input);
+  background: var(--surface);
+  padding: 12px;
+  width: 100%;
+  line-height: 1.9;
+  border-radius: 8px;
+}
+@media (max-width: 580px) {
+  .player audio {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .player select {
+    margin-left: auto;
+  }
+  .turn {
+    padding: 13px;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 36px;
+  }
+  .turn > div {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .timestamp {
+    text-align: left;
+  }
+}

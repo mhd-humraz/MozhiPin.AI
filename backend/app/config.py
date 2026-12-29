@@ -1,4 +1,6 @@
 from pathlib import Path
+from typing import Literal
+from urllib.parse import quote
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +16,25 @@ class Settings(BaseSettings):
     extension_id: str = Field(pattern=r"^[a-p]{32}$")
     storage_dir: Path = Path("private/media")
     login_minutes: int = Field(default=60, ge=1, le=1440)
+
+    redis_password: SecretStr | None = None
+    redis_url: SecretStr | None = None
+    whisper_model: str = Field(default="small", pattern=r"^[A-Za-z0-9_-]+$")
+    whisper_device: Literal["auto", "cpu", "cuda"] = "auto"
+    whisper_hotwords: str = Field(default="", max_length=500)
+
+    @property
+    def model_dir(self):
+        return ROOT / "private" / "models" / self.whisper_model
+
+    @property
+    def broker(self):
+        if self.redis_url:
+            return self.redis_url.get_secret_value()
+        if self.redis_password:
+            password = quote(self.redis_password.get_secret_value(), safe="")
+            return f"redis://:{password}@127.0.0.1:56379/0"
+        return None
 
     @property
     def media(self):
