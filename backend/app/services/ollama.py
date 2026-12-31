@@ -64,7 +64,17 @@ class Ollama:
         )
 
     def close(self):
-        self.client.close()
+        # The reference machine shares one inference slot with Whisper. Unload
+        # only a model identified as installed locally by this client.
+        try:
+            if self.version:
+                self.client.post(
+                    "generate", json={"model": self.model, "keep_alive": 0}, timeout=5
+                )
+        except httpx.HTTPError:
+            pass  # Ollama also expires its normal one-minute keep-alive.
+        finally:
+            self.client.close()
 
     def identify(self):
         if "cloud" in self.model.lower():

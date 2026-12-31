@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Login, type User } from "../api/client";
 import type { Preferences } from "../lib/utils";
+import { clearLogin, currentLogin } from "../api/session";
 
 const defaults: Preferences = {
   mode: "academic",
@@ -11,19 +12,31 @@ export function useApp() {
   const [prefs, setPrefs] = useState(defaults);
   const [login, setLogin] = useState<Login | null>();
   const [online, setOnline] = useState<boolean>();
-  const [user, setUser] = useState<User>();
+  const [profile, setProfile] = useState<{ token: string; user: User }>();
+  const user =
+    profile?.token === login?.token && profile?.user.id === login?.account.id
+      ? profile?.user
+      : undefined;
+  const setUser = (value: User) => {
+    if (login && value.id === login.account.id)
+      setProfile({ token: login.token, user: value });
+  };
   useEffect(() => {
-    let active = true;
+    let active = true,
+      version = 0;
     const load = async () => {
+      const request = ++version;
       const { preferences } = (await chrome.storage.local.get(
         "preferences",
       )) as { preferences?: Preferences };
-      const { login } = (await chrome.storage.session.get("login")) as {
-        login?: Login;
-      };
-      if (active) {
+      const login = await currentLogin();
+      if (active && request === version) {
         setPrefs({ ...defaults, ...preferences });
-        setLogin(login || null);
+        setLogin(
+          login && Date.parse(login.expires_at) > Date.now() ? login : null,
+        );
+        if (login && Date.parse(login.expires_at) <= Date.now())
+          void clearLogin(login.token, true);
       }
     };
     const ping = () =>
@@ -53,19 +66,17 @@ export function useApp() {
     return () => media.removeEventListener("change", update);
   }, [prefs.theme]);
   useEffect(() => {
-    setUser(undefined);
-  }, [login?.token]);
-  useEffect(() => {
     let current = true;
     if (!login) return;
     const expire = setTimeout(
-      () => chrome.storage.session.remove("login"),
+      () => void clearLogin(login.token, true),
       Math.max(0, Date.parse(login.expires_at) - Date.now()),
     );
     const refresh = () =>
       api<User>("/auth/me", login.token).then(
         (value) => {
-          if (current) setUser(value);
+          if (current && value.id === login.account.id)
+            setProfile({ token: login.token, user: value });
         },
         () => {
           if (current) setOnline(false);
@@ -78,7 +89,7 @@ export function useApp() {
       clearTimeout(expire);
       clearInterval(timer);
     };
-  }, [login?.token, online]);
+  }, [login?.token, login?.expires_at, online]);
   const save = (p: Partial<Preferences>) =>
     chrome.storage.local.set({ preferences: { ...prefs, ...p } });
   return { prefs, save, online, login, user, setUser };

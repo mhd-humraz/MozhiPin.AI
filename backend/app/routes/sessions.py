@@ -6,8 +6,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import selectinload
 
@@ -18,7 +17,8 @@ from ..models import Audit, Consent, Login, Media, Session
 from ..schemas import Intake, Mode, Retention
 from ..services.auth import DB, Auth, digest
 from ..services.media import check_size, inspect_media
-from ..services.storage import media_path, purge, visible
+from ..services.private_response import PrivateFileResponse, access_guard
+from ..services.storage import lock_request, media_path, purge, retired_request, visible
 
 router = APIRouter(prefix="/sessions")
 
@@ -50,23 +50,30 @@ def view(item):
         source="tab" if item.source_host else "import",
         source_host=item.source_host,
         interrupted=item.interrupted,
-        media=dict(
-            id=media.id,
-            format=media.format,
-            duration_ms=media.duration_ms,
-            size_bytes=media.size_bytes,
-            codec=media.codec,
-            channels=media.channels,
-            sample_rate=media.sample_rate,
-            validated=media.validated,
-        )
-        if media
-        else None,
+        media=(
+            dict(
+                id=media.id,
+                format=media.format,
+                duration_ms=media.duration_ms,
+                size_bytes=media.size_bytes,
+                codec=media.codec,
+                channels=media.channels,
+                sample_rate=media.sample_rate,
+                validated=media.validated,
+            )
+            if media
+            else None
+        ),
     )
 
 
 @router.post("", status_code=201)
 def create(body: Intake, auth: Auth, db: DB, idempotency_key: UUID = Header()):
+    key = lock_request(db, auth.user_id, idempotency_key)
+    if retired_request(db, key):
+        raise Problem(
+            410, "deleted", "This recording was deleted. Start a new recording instead."
+        )
     fingerprint = digest(body.model_dump_json())
     created = now()
     values = body.model_dump(
@@ -128,7 +135,12 @@ def create(body: Intake, auth: Auth, db: DB, idempotency_key: UUID = Header()):
 
 @router.get("")
 def history(
-    auth: Auth, db: DB, q: str = Query("", max_length=160), mode: Mode | None = None
+    auth: Auth,
+    db: DB,
+    q: str = Query("", max_length=160),
+    mode: Mode | None = None,
+    limit: int | None = Query(default=None, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ):
     query = (
         select(Session)
@@ -139,10 +151,32 @@ def history(
         query = query.where(Session.title.icontains(q, autoescape=True))
     if mode:
         query = query.where(Session.mode == mode)
-    rows = [view(row) for row in db.scalars(query.order_by(Session.created_at.desc()))]
+    query = query.order_by(Session.created_at.desc(), Session.id.desc())
+    if limit is not None:
+        query = query.offset(offset).limit(limit)
+    elif offset:
+        query = query.offset(offset)
+    rows = [view(row) for row in db.scalars(query)]
     db.add(Audit(actor_id=auth.user_id, event="list"))
     db.commit()
     return rows
+
+
+@router.get("/stats")
+def stats(auth: Auth, db: DB):
+    total, duration, academic, meeting = db.execute(
+        select(
+            func.count(Media.id),
+            func.coalesce(func.sum(Media.duration_ms), 0),
+            func.count(Media.id).filter(Session.mode == "academic"),
+            func.count(Media.id).filter(Session.mode == "meeting"),
+        )
+        .join(Session, Session.id == Media.session_id)
+        .where(Session.owner_id == auth.user_id, visible(), Media.validated)
+    ).one()
+    return dict(
+        recordings=total, duration_ms=duration, academic=academic, meetings=meeting
+    )
 
 
 @router.get("/{sid}")
@@ -193,7 +227,14 @@ async def upload(
         raise Problem(422, "consent", "Confirm permission before uploading.")
     await run_in_threadpool(db.commit)
     if "content-length" in request.headers:
-        check_size(int(request.headers["content-length"]))
+        declared = request.headers["content-length"]
+        if not declared.isascii() or not declared.isdecimal():
+            raise Problem(422, "invalid_length", "Invalid upload content length.")
+        try:
+            declared_size = int(declared)
+        except ValueError:
+            raise Problem(422, "invalid_length", "Invalid upload content length.")
+        check_size(declared_size)
     key = uuid4()
     temp = settings.media / f"{key}.part"
     size = 0
@@ -237,8 +278,9 @@ def source(sid: UUID, auth: Auth, db: DB):
         raise missing()
     db.add(Audit(actor_id=auth.user_id, session_id=sid, event="source_read"))
     db.commit()
-    return FileResponse(
+    return PrivateFileResponse(
         path,
+        guard=access_guard(auth.user_id, auth.id, sid),
         media_type="application/octet-stream",
         filename=f"source.{item.media.format}",
     )
@@ -262,6 +304,8 @@ def retention(sid: UUID, body: Retention, auth: Auth, db: DB):
 
 @router.delete("/{sid}")
 def remove(sid: UUID, auth: Auth, db: DB):
+    item = owned(db, auth.user_id, sid)
+    key = lock_request(db, auth.user_id, item.request_id)
     item = owned(db, auth.user_id, sid, True)
-    purge(db, item, "deleted")
+    purge(db, item, "deleted", key)
     return dict(id=sid, deleted_at=now())

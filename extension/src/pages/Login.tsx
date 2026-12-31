@@ -4,8 +4,15 @@ import { Brand, Connection, Notice, Wave } from "../components/Common";
 import { Button } from "../components/ui/button";
 import { api, type Login as Session } from "../api/client";
 import { describe } from "../lib/utils";
+import { storeLogin } from "../api/session";
 
-export function Login({ online }: { online?: boolean }) {
+export function Login({
+  online,
+  notice,
+}: {
+  online?: boolean;
+  notice?: string;
+}) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [show, setShow] = useState(false);
@@ -16,7 +23,12 @@ export function Login({ online }: { online?: boolean }) {
     const data = Object.fromEntries(new FormData(event.currentTarget));
     try {
       const login = await api<Session>("/auth/login", undefined, "POST", data);
-      await chrome.storage.session.set({ login });
+      if (!(await storeLogin(login))) {
+        await api("/auth/logout", login.token, "POST").catch(() => {});
+        throw Error(
+          "Another workspace has already signed in. Reopen this page.",
+        );
+      }
     } catch (e) {
       setError(describe(e));
     } finally {
@@ -43,6 +55,7 @@ export function Login({ online }: { online?: boolean }) {
         </div>
         <form className="stack" onSubmit={submit}>
           <Connection online={online} />
+          <Notice message={notice || ""} />
           <div>
             <h1>Sign in</h1>
             <p>Use your local MozhiPin account.</p>

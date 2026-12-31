@@ -1,4 +1,5 @@
 import type { Mode, Language } from "../lib/utils";
+import { clearLogin } from "./session";
 export const API = "https://127.0.0.1:8443/api/v1";
 export type User = { id: string; username: string; retention_days: number };
 export type Login = { token: string; expires_at: string; account: User };
@@ -30,12 +31,7 @@ export type Recording = {
 const offline =
   "Cannot reach the local service. Start the API and check the HTTPS certificate.";
 async function expire(token?: string) {
-  if (
-    token &&
-    ((await chrome.storage.session.get("login")).login as Login | undefined)
-      ?.token === token
-  )
-    await chrome.storage.session.remove("login");
+  if (token) await clearLogin(token);
 }
 export class ApiError extends Error {
   constructor(
@@ -66,13 +62,15 @@ export async function api<T>(
   }).catch(() => {
     throw Error(offline);
   });
-  const data = await res.json();
   if (res.status === 401) await expire(token);
+  const data = await res.json().catch(() => null);
   if (!res.ok)
     throw new ApiError(
       res.status,
-      data.message || "Request failed. Please retry.",
+      data?.message || "Request failed. Please retry.",
     );
+  if (data === null)
+    throw Error("The local service returned an invalid response.");
   return data;
 }
 export function upload(

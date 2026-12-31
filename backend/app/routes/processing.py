@@ -5,7 +5,6 @@ from uuid import UUID
 from fastapi import APIRouter, Header
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
-from starlette.background import BackgroundTask
 
 from ..db import Database, now
 from ..errors import Problem, missing
@@ -13,6 +12,7 @@ from ..models import Audit, Job, Login, Session
 from ..services.audio import DecodeFailure, decode, wav_chunks
 from ..services.auth import DB, Auth
 from ..services.queue import end_runs, enqueue
+from ..services.private_response import PrivateStreamResponse, access_guard
 from ..services.storage import visible
 from .sessions import owned
 
@@ -49,17 +49,19 @@ def audio(sid: UUID, auth: Auth, db: DB):
     if not item.media:
         raise missing()
     media = item.media
+    guard = access_guard(auth.user_id, auth.id, sid)
     db.add(Audit(actor_id=auth.user_id, session_id=item.id, event="playback"))
     db.commit()
     try:
-        file, n = decode(media)
+        file, n = decode(media, check=guard)
     except DecodeFailure:
         raise Problem(422, "decode", "Playback unavailable. Check the source file.")
-    return StreamingResponse(
+    return PrivateStreamResponse(
         wav_chunks(file, n),
+        guard=guard,
+        cleanup=file.close,
         media_type="audio/wav",
         headers={"Content-Length": str(n + 44)},
-        background=BackgroundTask(file.close),
     )
 
 

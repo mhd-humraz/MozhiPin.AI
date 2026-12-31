@@ -3,9 +3,8 @@ import { Trash2, AudioLines } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Heading, Notice, ArrowLink, Skeleton } from "../components/Common";
 import { change, date, clock, size, describe, languages } from "../lib/utils";
-import { draft, clearDraft, readAudio, type Draft } from "../capture/store";
-import { transfer } from "../capture/transfer";
-import { api, ApiError } from "../api/client";
+import { draft, readAudio, type Draft } from "../capture/store";
+import { transfer, discardTransfer } from "../capture/transfer";
 
 export function Preview({ owner, token }: { owner: string; token: string }) {
   const [record, setRecord] = useState<Draft>(),
@@ -54,16 +53,7 @@ export function Preview({ owner, token }: { owner: string; token: string }) {
     try {
       await navigator.locks.request("mozhipin-" + record.id, async () => {
         if (discard) {
-          const saved = await draft(owner);
-          if (saved?.id !== record.id)
-            throw Error("Already handled in another workspace.");
-          if (saved.session)
-            await api("/sessions/" + saved.session, token, "DELETE").catch(
-              async (e) => {
-                if (!(e instanceof ApiError && e.status === 404)) throw e;
-              },
-            );
-          await clearDraft(record);
+          await discardTransfer(record, token);
           change("dashboard");
         } else {
           const id = await transfer(

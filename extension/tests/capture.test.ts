@@ -11,7 +11,7 @@ import {
   saveDraft,
   expireDrafts,
 } from "../src/capture/store";
-import { transfer } from "../src/capture/transfer";
+import { transfer, discardTransfer } from "../src/capture/transfer";
 let tab = { id: 31, url: "https://lecture.example/class", title: "Lecture" };
 let login = {
   account: { id: "owner", retention_days: 30 },
@@ -72,7 +72,15 @@ globalThis.chrome = {
   },
   alarms: { create: async () => {}, onAlarm: register(() => {}) },
   storage: {
-    session: { get: async () => ({ login }) },
+    session: {
+      get: async () => ({ login }),
+      set: async (value) => {
+        login = value.login;
+      },
+      remove: async () => {
+        login = null;
+      },
+    },
     onChanged: register((fn) => (storage = fn)),
   },
   tabCapture: {
@@ -83,7 +91,13 @@ globalThis.chrome = {
     },
   },
 };
-globalThis.fetch = async () => Response.json(login.account);
+globalThis.fetch = async (url) =>
+  url.endsWith("/auth/recording-window")
+    ? Response.json({
+        account: login.account,
+        expires_at: new Date(Date.now() + 65 * 60000).toISOString(),
+      })
+    : Response.json(login.account);
 Object.defineProperty(navigator, "mediaDevices", {
   value: {
     getUserMedia: async (c) => {
@@ -264,6 +278,7 @@ test("lost upload receipt keeps local chunks and retries without reupload", asyn
     }
   };
   globalThis.fetch = async (url, options) => {
+    if (url.endsWith("/auth/me")) return Response.json(login.account);
     if (url.endsWith("/sessions")) {
       keys.push(options.headers["Idempotency-Key"]);
       return Response.json({ id: "existing" });
@@ -275,7 +290,7 @@ test("lost upload receipt keeps local chunks and retries without reupload", asyn
   await assert.rejects(save, /local service/);
   assert.equal((await readAudio(data)).size, audio.size);
   assert.equal(await save(), "existing");
-  assert.deepEqual(keys, [data.id, data.id]);
+  assert.deepEqual(keys, [data.id]); // The persisted session ID avoids a second creation request.
   assert.equal(puts, 1);
   assert.equal((await readAudio(data)).size, 0);
 });
@@ -293,4 +308,179 @@ test("automatic source loss waits for the last data event", async () => {
   assert.equal(data.state, "incomplete");
   assert.equal(await (await readAudio(data)).text(), "prefixsuffix");
   await clearDraft(data);
+});
+
+test("discard reconciles a lost creation receipt before removing local audio", async (t) => {
+  const oldFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = oldFetch;
+  });
+  const data = {
+    owner: "owner",
+    id: crypto.randomUUID(),
+    started: Date.now(),
+    title: "Lost receipt",
+    state: "ready",
+    submitted: true,
+  };
+  await createDraft(data);
+  await saveDraft(data, { index: 0, blob: new Blob(["private"]) });
+  const operations = [];
+  let unavailable = true;
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith("/auth/me")) return Response.json({ id: "owner" });
+    operations.push([options.method, options.headers["Idempotency-Key"], url]);
+    if (options.method === "POST") return Response.json({ id: "existing" });
+    if (unavailable) throw Error("network disconnected");
+    return Response.json({ deleted: true });
+  };
+  await assert.rejects(discardTransfer(data, login.token), /local service/);
+  assert.equal((await draft("owner")).session, "existing");
+  assert.equal(await (await readAudio(data)).text(), "private");
+  unavailable = false;
+  await discardTransfer(data, login.token);
+  assert.deepEqual(
+    operations.map(([method]) => method),
+    ["POST", "DELETE", "DELETE"],
+  );
+  assert.equal(operations[0][1], data.id);
+  assert.equal(await draft("owner"), undefined);
+});
+
+test("wrong owner or aborted recording cannot create a session", async (t) => {
+  const oldFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = oldFetch;
+  });
+  const data = {
+    owner: "owner",
+    id: crypto.randomUUID(),
+    started: Date.now(),
+    state: "ready",
+  };
+  await createDraft(data);
+  let requests = 0;
+  globalThis.fetch = async (url) => {
+    requests++;
+    assert.ok(url.endsWith("/auth/me"));
+    return Response.json({ id: "other" });
+  };
+  await assert.rejects(
+    transfer(
+      data,
+      new Blob(["audio"]),
+      login.token,
+      () => {},
+      new AbortController().signal,
+    ),
+    /owner/,
+  );
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    transfer(
+      data,
+      new Blob(["audio"]),
+      login.token,
+      () => {},
+      controller.signal,
+    ),
+    /cancelled/,
+  );
+  assert.equal(requests, 1);
+  assert.equal((await draft("owner")).submitted, undefined);
+  await clearDraft(data);
+});
+
+test("failed chunk transaction preserves committed audio and incomplete state", async () => {
+  const { data } = await start();
+  // Pretend the first chunk is committed, then force the Recorder's first
+  // chunk insertion to violate the existing index. This simulates failed IDB
+  // writes without depending on machine-specific browser storage quota.
+  await saveDraft(
+    { ...data, bytes: 4, elapsed: 1000 },
+    {
+      index: 0,
+      blob: new Blob(["kept"]),
+    },
+  );
+  recorder.emit("failed-chunk");
+  let recovered;
+  for (let i = 0; i < 20; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    recovered = await draft("owner");
+    if (recovered?.state === "incomplete") break;
+  }
+  assert.equal(recovered?.state, "incomplete");
+  assert.equal(recovered?.bytes, 4);
+  assert.match(recovered?.reason, /storage/i);
+  assert.equal(await (await readAudio(recovered)).text(), "kept");
+  await clearDraft(recovered);
+});
+
+test("discard recognizes a backend deletion fence without recreating a session", async (t) => {
+  const oldFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = oldFetch;
+  });
+  const data = {
+    owner: "owner",
+    id: crypto.randomUUID(),
+    state: "ready",
+    submitted: true,
+    started: Date.now(),
+  };
+  await createDraft(data);
+  await saveDraft(data, { index: 0, blob: new Blob(["private"]) });
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith("/auth/me")) return Response.json({ id: "owner" });
+    assert.equal(options.method, "POST");
+    return Response.json(
+      { message: "This recording was deleted." },
+      { status: 410 },
+    );
+  };
+  await discardTransfer(data, login.token);
+  assert.equal(await draft("owner"), undefined);
+  assert.equal((await readAudio(data)).size, 0);
+});
+
+test("near-expiry login receives full recording window; 20 simulated popup status reads and release", async () => {
+  login = { ...login, expires_at: new Date(Date.now() + 500).toISOString() };
+  const { data } = await start();
+  assert.equal(data.state, "recording");
+  assert.ok(Date.parse(login.expires_at) - Date.now() > 3600000);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  recorder.emit("longer-recording");
+  const durations = [];
+  for (let i = 0; i < 20; i++) {
+    const begin = performance.now();
+    const response = await command("status");
+    durations.push(performance.now() - begin);
+    assert.equal(response.data.state, "recording");
+  }
+  assert.ok(durations.filter((d) => d <= 2000).length >= 19);
+  const begin = performance.now();
+  const previous = stopped;
+  const result = await command("stop", { id: data.id });
+  assert.equal(stopped, previous + 1);
+  assert.ok(performance.now() - begin < 2000);
+  assert.equal(result.data.state, "ready");
+  await clearDraft(result.data);
+});
+
+test("rapid same-owner re-login stops the recording authorized by the old login", async () => {
+  const { data } = await start();
+  assert.equal(data.loginMarker, undefined);
+  recorder.emit("before logout");
+  login = {
+    ...login,
+    token: crypto.randomUUID(),
+    expires_at: new Date(Date.now() + 3600000).toISOString(),
+  };
+  storage({ login: {} }, "session");
+  const response = await command("status");
+  assert.equal(response.data.state, "incomplete");
+  assert.match(response.data.reason, /signed out/i);
+  await clearDraft(response.data);
 });

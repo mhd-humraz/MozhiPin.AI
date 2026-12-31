@@ -3,6 +3,7 @@
 import struct
 import subprocess
 from tempfile import TemporaryFile
+from time import monotonic
 
 from ..config import settings
 from .media import FORMATS
@@ -15,11 +16,43 @@ class DecodeFailure(Exception):
     pass
 
 
-def decode(media):
+def run_decoder(args, output, check=None, timeout=180):
+    """Terminate the child and release its descriptors on cancellation or timeout."""
+    if check:
+        check()
+    deadline = monotonic() + timeout
+    with subprocess.Popen(args, stdout=output, stderr=subprocess.DEVNULL) as child:
+        try:
+            while True:
+                if check:
+                    check()
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(args, timeout)
+                try:
+                    status = child.wait(timeout=min(0.5, remaining))
+                    if status:
+                        raise subprocess.CalledProcessError(status, args)
+                    if check:
+                        check()
+                    return
+                except subprocess.TimeoutExpired:
+                    continue
+        finally:
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+
+
+def decode(media, check=None):
     # Offset the container to zero, filling holes and leading audio delay with silence.
     output = TemporaryFile(dir=settings.media)
     try:
-        subprocess.run(
+        run_decoder(
             [
                 "ffmpeg",
                 "-nostdin",
@@ -51,10 +84,8 @@ def decode(media):
                 "s16le",
                 "pipe:1",
             ],
-            stdout=output,
-            stderr=subprocess.DEVNULL,
-            timeout=180,
-            check=True,
+            output,
+            check=check,
         )
         n = output.tell()
         if n < 2 or n % 2 or n > RATE * 2 * 3600:
@@ -64,6 +95,9 @@ def decode(media):
     except (OSError, subprocess.SubprocessError, DecodeFailure) as exc:
         output.close()
         raise DecodeFailure() from exc
+    except BaseException:
+        output.close()
+        raise
 
 
 def wav_chunks(file, n):

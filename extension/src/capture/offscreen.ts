@@ -4,12 +4,16 @@ async function command(message: any) {
   if (message.op === "status") return current?.status() ?? null;
   if (message.op === "start") {
     if (current) throw Error("Already recording");
-    current = new Recorder(message.data, () => {
-      current = undefined;
-      void chrome.runtime
-        .sendMessage({ target: "worker", op: "ended" })
-        .catch(() => {});
-    });
+    current = new Recorder(
+      message.data,
+      () => {
+        current = undefined;
+        void chrome.runtime
+          .sendMessage({ target: "worker", op: "ended" })
+          .catch(() => {});
+      },
+      message.loginMarker,
+    );
     try {
       await current.start(message.streamId, message.expires);
     } catch (e) {

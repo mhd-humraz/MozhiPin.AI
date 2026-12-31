@@ -1,4 +1,4 @@
-import { type Draft, createDraft, saveDraft, clearDraft } from "./store";
+import { type Draft, createDraft, saveDraft, clearDraft, draft } from "./store";
 const MAX_BYTES = 250 * 1024 * 1024;
 const MAX_MS = 3600000;
 
@@ -22,6 +22,7 @@ export class Recorder {
   constructor(
     public data: Draft,
     private ended: () => void,
+    private loginMarker: string,
   ) {}
   private release() {
     clearTimeout(this.timer);
@@ -131,6 +132,7 @@ export class Recorder {
     }
     return {
       ...this.data,
+      loginMarker: this.loginMarker,
       level,
       elapsed: Math.min(MAX_MS, Date.now() - this.data.started),
     };
@@ -166,7 +168,21 @@ export class Recorder {
         this.data.reason = this.data.reason || reason;
         this.data.state =
           this.data.reason || !this.data.bytes ? "incomplete" : "ready";
-        if (!this.skip) await saveDraft(this.data);
+        if (this.skip) {
+          // A failed chunk write may have incremented the in-memory byte count.
+          // Preserve only committed metadata, and mark the recovery incomplete.
+          const committed = await draft(this.data.owner);
+          if (committed?.id === this.data.id) {
+            this.data = {
+              ...committed,
+              state: "incomplete",
+              reason: this.data.reason || "Some audio could not be saved.",
+            };
+            // If storage is still full, recover() will mark the durable
+            // recording incomplete when the worker next opens it.
+            await saveDraft(this.data).catch(() => {});
+          }
+        } else await saveDraft(this.data);
       } finally {
         this.release();
         this.ended();
