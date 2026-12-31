@@ -105,9 +105,10 @@ def recognize(samples, offset, limit, language, device):
                 speaker="Unknown",
                 text=segment.text.strip(),
                 uncertain=(
-                    language in ("mixed", "ml")
+                    language == "ml"
                     and not any("\u0d00" <= c <= "\u0d7f" for c in segment.text)
                 )
+                or (language in ("auto", "mixed") and info.language not in ("en", "ml"))
                 or segment.avg_logprob < -0.8
                 or segment.no_speech_prob > 0.5
                 or segment.compression_ratio > 2.4,
@@ -116,9 +117,11 @@ def recognize(samples, offset, limit, language, device):
                     device=device,
                     language=info.language,
                     language_hint=language,
-                    probability=float(info.language_probability)
-                    if language not in ("ml", "en")
-                    else None,
+                    probability=(
+                        float(info.language_probability)
+                        if language not in ("ml", "en")
+                        else None
+                    ),
                     avg_logprob=float(segment.avg_logprob),
                     no_speech=float(segment.no_speech_prob),
                     compression=float(segment.compression_ratio),

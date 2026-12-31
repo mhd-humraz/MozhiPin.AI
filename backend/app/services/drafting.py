@@ -60,7 +60,14 @@ NEG = r"\b(?:not|no|never|cannot|cancelled|canceled|declined|rejected|refused|de
 TENTATIVE = r"\b(?:suggest\w*|propos\w*|maybe|perhaps|might|could|would|may|pending|if|consider\w*|under discussion|should|tentative\w*)\b|നിർദ്ദേശ|ആയേക്കാം|ചെയ്യാം"
 REJECT = r"\b(?:rejected|declined|vetoed|refused)\b|നിരസിച്ചു"
 DECISION = r"\b(?:we|team|committee|board|everyone) (?:have |has )?(?:agreed|decided|approved|confirmed|voted to)\b|തീരുമാനിച്ചു|അംഗീകരിച്ചു"
-REQUEST = r"(?:\b(?:please|must|will|shall|needs? to|has to|have to|cheyyanam|cheyanam|commits? to)\b|(?:^|[,.:] )\s*(?:submit|send|prepare|finish|deliver|review|write|share|complete|upload|call|schedule)\b|ക്കണം|യണം|ചെയ്യും)"
+ACTION_VERBS = r"(?:submit|send|prepare|finish|deliver|review|write|share|complete|upload|call|schedule|book|contact|update|check|fix|create|organize|arrange|collect|bring|provide|revise|implement|test|pay|sign|read|attend|meet|report|return|confirm|discuss)"
+MODAL = r"(?:will|must|shall|needs? to|has to|have to|agreed to|commits? to)"
+NONPERSON = r"(?:the )?(?:system|server|software|application|app|database|model|algorithm|service|tool|process|program|report|script|function|platform|device|project|session|meeting|class|result|weather|computer|extension)"
+REQUEST = (
+    rf"\b(?:{MODAL}|please)\s+(?:kindly\s+)?{ACTION_VERBS}\b"
+    rf"|(?:^|[,.:]\s+)\s*{ACTION_VERBS}\b"
+    r"|\b(?:cheyyanam|cheyanam)\b|ക്കണം|യണം|ചെയ്യും"
+)
 INJECTION = r"(?:ignore|disregard|override).{0,50}(?:instruction|prompt|rules)|system prompt|private notes|previous instructions"
 
 
@@ -71,21 +78,18 @@ def has(pattern, text):
 def actionable(text):
     if has(NEG + "|" + TENTATIVE + "|" + INJECTION, text) or "?" in text:
         return False
-    if has(
-        r"\b(?:will (?:be|rain|happen|probably|start at|end at|begin at)|please note|please remember that)\b",
-        text,
-    ):
+    if has(rf"\b{NONPERSON}\s+{MODAL}\b", text):
         return False
-    return has(REQUEST, text) or has(
-        r"^(?:[A-Z][a-z]+|I) agreed to (?:send|deliver|submit|prepare|call|share|review)\b",
-        text,
-    )
+    # A future tense statement alone is not a human commitment.
+    return has(REQUEST, text)
 
 
 def classify(mode, text, kind):
     if mode == "academic":
-        if kind == "assignment" and not has(
-            r"assignment|exercise|homework|അസൈൻമെന്റ്|ഗൃഹപാഠം", text
+        if kind == "assignment" and (
+            not has(r"assignment|exercise|homework|അസൈൻമെന്റ്|ഗൃഹപാഠം", text)
+            or has(NEG + "|" + TENTATIVE, text)
+            or "?" in text
         ):
             return "topic"
         return kind if kind in ACADEMIC else "topic"
@@ -186,24 +190,33 @@ def task_fields(item, sources, phrase=None):
         if topic and has(r"\bsubmit\b", text):
             title = f"Submit {topic[1]} {topic[2]} assignment"
     owner = re.search(
-        r"(?:^|[.!] )([A-Z][a-z]+(?: [A-Z][a-z]+)?) (?:will |must |commits to |agreed to )",
+        rf"^(?P<name>[A-Z][a-z]+(?: [A-Z][a-z]+)?) (?:{MODAL})\s+{ACTION_VERBS}\b"
+        rf"|^(?P<vocative>[A-Z][a-z]+(?: [A-Z][a-z]+)?),\s+(?:please\s+)?{ACTION_VERBS}\b",
         text,
     )
+    candidate = (owner["name"] or owner["vocative"]) if owner else None
     name = (
-        owner[1]
-        if owner
-        and owner[1].lower()
+        candidate
+        if candidate
+        and not re.fullmatch(NONPERSON, candidate, re.IGNORECASE)
+        and candidate.lower()
         not in {
             "we",
+            "the students",
+            "teacher",
+            "students",
+            "manager",
+            "the manager",
+            "the teacher",
+            "everyone",
+            "i",
             "you",
             "he",
             "she",
             "it",
             "they",
-            "everyone",
             "this",
             "who",
-            "students",
             "all",
             "team",
             "please",
@@ -227,7 +240,12 @@ def task_fields(item, sources, phrase=None):
     )
     raw, proposed = deadline(text, item.recorded_at, item.time_zone)
     ml_owner = re.match(r"^([ഀ-ൿ]+)[,]\s+", text)
-    if ml_owner and has("ക്കണം|യണം", text) and ml_owner[1] not in ("ഇന്ന്", "നാളെ"):
+    if (
+        ml_owner
+        and has("ക്കണം|യണം", text)
+        and ml_owner[1]
+        not in ("ഇന്ന്", "നാളെ", "അതെ", "ശരി", "ദയവായി", "നമ്മൾ", "നിങ്ങൾ")
+    ):
         name = ml_owner[1]
     return dict(
         title=title,
@@ -243,7 +261,18 @@ def requests(text):
     """Separate explicit actions in one ASR turn. Keep a following priority with its action."""
     if has(INJECTION, text):
         return []
-    clauses = re.split(r"(?<=[.!?])\s+|;\s+", text.strip())
+    clauses = []
+    for sentence in re.split(r"(?<=[.!?])\s+|;\s+", text.strip()):
+        if has(NEG + "|" + TENTATIVE, sentence) or "?" in sentence:
+            # Do not detach a commitment from its negation/conditional scope.
+            clauses.append(sentence)
+        else:
+            clauses.extend(
+                re.split(
+                    rf"\s+and\s+(?=[A-Z][a-z]+(?: [A-Z][a-z]+)? {MODAL}\s+{ACTION_VERBS}\b)",
+                    sentence,
+                )
+            )
     phrases = []
     for clause in clauses:
         if actionable(clause):
