@@ -1,0 +1,29 @@
+# Phase 4 test report
+
+## Provenance
+
+The following are historical Phase 3 test logs committed in the repository, **not reruns from this change**:
+
+| Recorded suite | Recorded outcome | Source |
+| --- | --- | --- |
+| Backend pytest | 63 passed | docs/pytest.txt |
+| Extension node-based tests | 10 passed | docs/extension-tests.txt |
+| Local worker synthetic English integration | 1 passed | docs/worker-test.txt |
+| Chromium fixture-based review | 1 passed | docs/browser-review.txt |
+
+The Phase 4 changes in this branch were inspected at source level; no live target Ubuntu environment, database, model weights, desktop Chrome, or network-accessible test runner is attached to this GitHub editing session. **Phase 4 test status: not run.** Do not interpret previous green logs as a Phase 4 validation.
+
+## Release commands
+
+```bash
+./infra/db.sh up -d --wait
+.venv/bin/python -m pytest -q tests
+.venv/bin/alembic -c backend/alembic.ini check
+npm --prefix extension ci
+npm --prefix extension test
+npm --prefix extension run build
+.venv/bin/python tests/chromium_smoke.py
+.venv/bin/python tests/browser_recording.py
+```
+
+For each run, record commit SHA, browser/OS/CPU/RAM/GPU, model and weights hashes, command, exit status, timings, logs and any consent restrictions. Test restart, deletion during processing, owner isolation, interruption, Malayalam shaping, accessible controls and every SRS timing threshold. Mark unavailable systems **blocked**, not passed.
