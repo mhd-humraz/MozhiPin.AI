@@ -313,3 +313,34 @@ def test_extract_video_audio(client, auth, tmp_path):
     with wave.open(io.BytesIO(wav.content)) as track:
         assert track.getframerate() == 16000 and 31500 < track.getnframes() < 33000
     client.delete(path, headers=auth)
+
+
+def test_deleted_job_interrupts_active_decoder(source, client, auth, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    import sys
+    from tempfile import TemporaryFile
+    from app import worker
+    from app.services.audio import run_decoder
+
+    started = Event()
+
+    def slow_decode(media, check):
+        with TemporaryFile() as output:
+            started.set()
+            run_decoder(
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                output,
+                check=check,
+            )
+        raise AssertionError("Deleted job must cancel decoding")
+
+    monkeypatch.setattr(worker, "decode", slow_decode)
+    job = start(client, auth, source)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(worker.transcribe.run, job.split("/")[-1])
+        assert started.wait(5)
+        assert client.delete(source, headers=auth).status_code == 200
+        running.result(timeout=8)
+    assert client.get(job, headers=auth).status_code == 404
+    assert client.get(source + "/transcript", headers=auth).status_code == 404

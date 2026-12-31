@@ -48,13 +48,23 @@ export async function saveDraft(
   part?: { index: number; blob: Blob },
 ) {
   const tx = (await db()).transaction(["drafts", "chunks"], "readwrite");
-  const previous = await tx.objectStore("drafts").get(data.owner);
-  if (previous?.id !== data.id)
-    throw Error("Recording expired or was discarded.");
-  if (part)
-    await tx.objectStore("chunks").add(part.blob, [data.id, part.index]);
-  await tx.objectStore("drafts").put(data);
-  await tx.done;
+  try {
+    const previous = await tx.objectStore("drafts").get(data.owner);
+    if (previous?.id !== data.id)
+      throw Error("Recording expired or was discarded.");
+    if (part)
+      await tx.objectStore("chunks").add(part.blob, [data.id, part.index]);
+    await tx.objectStore("drafts").put(data);
+    await tx.done;
+  } catch (error) {
+    // A failing IndexedDB request also rejects tx.done. Drain it to prevent
+    // an unhandled rejection without allowing a partial metadata commit.
+    try {
+      tx.abort();
+    } catch {}
+    await tx.done.catch(() => {});
+    throw error;
+  }
 }
 export async function clearDraft(data: Draft) {
   const tx = (await db()).transaction(["drafts", "chunks"], "readwrite");

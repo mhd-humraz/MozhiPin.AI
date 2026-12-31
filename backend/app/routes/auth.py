@@ -10,6 +10,7 @@ from ..errors import Problem
 from ..models import Audit, Login, User
 from ..schemas import Credentials, PasswordChange, Retention
 from ..services.auth import DB, Auth, digest, hasher, matches
+from ..services.throttle import begin_attempt, record_failure, record_success
 
 router = APIRouter(prefix="/auth")
 dummy = hasher.hash(token_urlsafe(32))
@@ -21,16 +22,19 @@ def profile(user):
 
 @router.post("/login")
 def login(body: Credentials, db: DB):
-    user = db.scalar(
-        select(User).where(User.username == body.username.lower()).with_for_update()
-    )
+    username = body.username.lower()
+    window, key = begin_attempt(db, username)
+    user = db.scalar(select(User).where(User.username == username).with_for_update())
     if (
         not matches(
             user.password_hash if user else dummy, body.password.get_secret_value()
         )
         or not user
     ):
+        record_failure(window, key)
+        db.commit()  # Persist failed attempts even though the request returns 401.
         raise Problem(401, "credentials", "Incorrect username or password.")
+    record_success(window, key)
     token = token_urlsafe(32)
     expiry = now() + timedelta(minutes=settings.login_minutes)
     db.add(Login(user_id=user.id, token_hash=digest(token), expires_at=expiry))

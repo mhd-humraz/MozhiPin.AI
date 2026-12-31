@@ -310,3 +310,22 @@ def test_segment_duration_and_revision_constraints(client, auth, clips):
             )
             db.flush()
     client.delete(sid, headers=auth)
+
+
+def test_deleted_request_cannot_resurrect_session(client, auth, accounts):
+    headers = auth | {"Idempotency-Key": str(uuid4())}
+    initial = client.post(S, json=meta, headers=headers)
+    assert initial.status_code == 201
+    sid = initial.json()["id"]
+    assert client.delete(S + "/" + sid, headers=auth).status_code == 200
+    repeated = client.post(S, json=meta, headers=headers)
+    assert repeated.status_code == 410
+    assert client.get(S + "/" + sid, headers=auth).status_code == 404
+    # The same arbitrary request ID used by someone else is an independent key.
+    other = sign_in(client, accounts[1])
+    response = client.post(
+        S, json=meta, headers=other | {"Idempotency-Key": headers["Idempotency-Key"]}
+    )
+    assert response.status_code == 201
+    assert response.json()["id"] != sid
+    client.delete(S + "/" + response.json()["id"], headers=other)

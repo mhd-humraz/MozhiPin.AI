@@ -18,7 +18,7 @@ from ..models import Audit, Consent, Login, Media, Session
 from ..schemas import Intake, Mode, Retention
 from ..services.auth import DB, Auth, digest
 from ..services.media import check_size, inspect_media
-from ..services.storage import media_path, purge, visible
+from ..services.storage import lock_request, media_path, purge, retired_request, visible
 
 router = APIRouter(prefix="/sessions")
 
@@ -50,23 +50,30 @@ def view(item):
         source="tab" if item.source_host else "import",
         source_host=item.source_host,
         interrupted=item.interrupted,
-        media=dict(
-            id=media.id,
-            format=media.format,
-            duration_ms=media.duration_ms,
-            size_bytes=media.size_bytes,
-            codec=media.codec,
-            channels=media.channels,
-            sample_rate=media.sample_rate,
-            validated=media.validated,
-        )
-        if media
-        else None,
+        media=(
+            dict(
+                id=media.id,
+                format=media.format,
+                duration_ms=media.duration_ms,
+                size_bytes=media.size_bytes,
+                codec=media.codec,
+                channels=media.channels,
+                sample_rate=media.sample_rate,
+                validated=media.validated,
+            )
+            if media
+            else None
+        ),
     )
 
 
 @router.post("", status_code=201)
 def create(body: Intake, auth: Auth, db: DB, idempotency_key: UUID = Header()):
+    key = lock_request(db, auth.user_id, idempotency_key)
+    if retired_request(db, key):
+        raise Problem(
+            410, "deleted", "This recording was deleted. Start a new recording instead."
+        )
     fingerprint = digest(body.model_dump_json())
     created = now()
     values = body.model_dump(
@@ -279,6 +286,8 @@ def retention(sid: UUID, body: Retention, auth: Auth, db: DB):
 
 @router.delete("/{sid}")
 def remove(sid: UUID, auth: Auth, db: DB):
+    item = owned(db, auth.user_id, sid)
+    key = lock_request(db, auth.user_id, item.request_id)
     item = owned(db, auth.user_id, sid, True)
-    purge(db, item, "deleted")
+    purge(db, item, "deleted", key)
     return dict(id=sid, deleted_at=now())

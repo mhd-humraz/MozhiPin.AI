@@ -8,15 +8,16 @@ from threading import Event, Thread
 from uuid import UUID, uuid4
 
 import numpy as np
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from .config import settings
 from .db import Database, now
-from .models import Audit, Job, Revision, Segment
+from .models import Audit, Job, Revision, Segment, Session
 from .services import speech
 from .services.generation import generate as generate
 from .services.audio import DecodeFailure, decode
 from .services.queue import celery, claim, end_runs, locked
+from .services.storage import visible
 
 log = logging.getLogger("mozhipin.worker")
 
@@ -28,18 +29,27 @@ class Superseded(Exception):
 @contextmanager
 def heartbeat(jid, lease):
     done = Event()
+    cancelled = Event()
+
+    def check():
+        if cancelled.is_set():
+            raise Superseded()
 
     def beat():
-        while not done.wait(20):
+        while not done.wait(2):
             try:
                 with Database.begin() as db:
                     if not db.execute(
                         update(Job)
                         .where(
-                            Job.id == jid, Job.lease == lease, Job.state == "running"
+                            Job.id == jid,
+                            Job.lease == lease,
+                            Job.state == "running",
+                            Job.session_id.in_(select(Session.id).where(visible())),
                         )
                         .values(due=now() + timedelta(seconds=120))
                     ).rowcount:
+                        cancelled.set()
                         return
             except Exception:
                 log.warning("Worker heartbeat interrupted")
@@ -47,7 +57,7 @@ def heartbeat(jid, lease):
     thread = Thread(target=beat, daemon=True)
     thread.start()
     try:
-        yield
+        yield check
     finally:
         done.set()
         thread.join(timeout=2)
@@ -86,12 +96,16 @@ def save(jid, lease, stage, progress=0, checkpoint=None, rows=None, error=None):
             end_runs(db, jid, job.state)
 
 
-def process(jid, lease, media, language, checkpoint):
-    file, n = decode(media)
+def process(jid, lease, media, language, checkpoint, check):
+    file, n = decode(media, check=check)
     with file:
         pcm = np.memmap(file, dtype="<i2", mode="r", shape=(n // 2,))
         save(jid, lease, "detecting speech", 10)
-        intervals = list(speech.windows(pcm))
+        intervals = []
+        for interval in speech.windows(pcm):
+            check()
+            intervals.append(interval)
+        check()
         device = speech.choose_device()
         signature = [
             media.sha256,
@@ -104,6 +118,7 @@ def process(jid, lease, media, language, checkpoint):
         rows = checkpoint.get("rows", [])
         missed = checkpoint.get("missed", 0)
         for i, (start, end) in enumerate(intervals):
+            check()
             if end <= checkpoint.get("until", 0):
                 continue
             save(jid, lease, "transcribing", 15 + int(i * 80 / len(intervals)))
@@ -121,6 +136,7 @@ def process(jid, lease, media, language, checkpoint):
                 batch = speech.recognize(
                     pcm[start:end], start, media.duration_ms, language, device
                 )
+            check()
             if batch:
                 rows.extend(batch)
             else:
@@ -160,9 +176,9 @@ def transcribe(identifier):
     if not work:
         return
     lease = work[0]
-    with heartbeat(jid, lease):
+    with heartbeat(jid, lease) as check:
         try:
-            process(jid, *work)
+            process(jid, *work, check)
             return
         except Superseded:
             return

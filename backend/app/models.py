@@ -55,6 +55,25 @@ class Login(Record):
     user: Mapped[User] = relationship()
 
 
+class LoginThrottle(Base):
+    """One bounded, database-backed login failure window for the local service."""
+
+    __tablename__ = "login_throttle"
+    id: Mapped[int] = column(primary_key=True, autoincrement=False)
+    expires_at: Mapped[datetime]
+    failures: Mapped[int]
+    accounts: Mapped[dict] = column(JSONB)
+    __table_args__ = (Check("id = 1"), Check("failures >= 0"))
+
+
+class SessionRequestFence(Base):
+    """Short-lived opaque idempotency tombstone; no recording or owner fields."""
+
+    __tablename__ = "session_request_fences"
+    key: Mapped[str] = column(primary_key=True)
+    expires_at: Mapped[datetime] = column(index=True)
+
+
 class Session(Record):
     __tablename__ = "sessions"
     owner_id: Mapped[UUID] = link("users")
