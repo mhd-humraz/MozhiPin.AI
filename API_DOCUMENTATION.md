@@ -10,4 +10,4 @@ The current API uses `https://127.0.0.1:8443/api/v1` and requires a local authen
 | Transcript reads, corrections, immutable revisions | backend/app/routes/transcripts.py |
 | Draft generation, source-linked review, tasks, exports | backend/app/routes/review.py |
 
-Session lists currently return an array; consumers must not assume page-based response metadata. A dedicated paginated endpoint is a follow-up task. The `/health` route reports API/database availability, not readiness of Ollama or the worker.
+Session listing remains an array for backwards compatibility. Use optional `GET /sessions?limit=1..100&offset=0..` for bounded pages (stable descending created_at/id order). Omitting `limit` preserves the original all-sessions response; the UI has not yet been converted to use pages. The `/health` route reports API/database availability, not readiness of Ollama or the worker.
