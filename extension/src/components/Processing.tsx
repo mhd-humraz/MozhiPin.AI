@@ -39,6 +39,8 @@ export function Processing({
     let url = "";
     async function prepare() {
       setPlayError("");
+      setSrc("");
+      setTime(0);
       const res = await fetch(API + path + "/audio", {
         headers: { Authorization: "Bearer " + token },
         redirect: "error",
@@ -69,11 +71,16 @@ export function Processing({
       );
       return;
     }
-    audio.current.currentTime = ms / 1000;
-    setTime(ms);
-    void audio.current
-      .play()
-      .catch(() => setPlayError("Press Play to hear this segment."));
+    try {
+      audio.current.currentTime = ms / 1000;
+      setTime(ms);
+      setPlayError("");
+      void audio.current
+        .play()
+        .catch(() => setPlayError("Press Play to hear this segment."));
+    } catch {
+      setPlayError("Playback is not ready. Reload audio and try again.");
+    }
   }
   async function submit(action: string) {
     setBusy(true);
@@ -96,9 +103,17 @@ export function Processing({
           <audio
             className="min-w-0 flex-1"
             controls
+            aria-label="Session audio playback"
+            preload="metadata"
             src={src || undefined}
             ref={audio}
             onTimeUpdate={(e) => setTime(e.currentTarget.currentTime * 1000)}
+            onError={() =>
+              src &&
+              setPlayError(
+                "This audio could not be played. Reload audio and try again.",
+              )
+            }
           />
           <select
             aria-label="Playback speed"

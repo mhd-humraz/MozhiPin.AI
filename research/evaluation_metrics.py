@@ -12,6 +12,7 @@ import os
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
+from datetime import date
 
 SPLITS = ("development", "validation", "held_out")
 LANGUAGES = ("en", "ml", "mixed")
@@ -59,6 +60,24 @@ def text_value(item, key):
     return unicodedata.normalize("NFC", value).strip() if value is not None else None
 
 
+def validate_task_fields(entry):
+    for field in ("assignee", "deadline"):
+        if field not in entry or entry[field] is None:
+            continue
+        value = entry[field]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{field} must be nonempty text or null")
+        if field == "deadline":
+            try:
+                parsed = date.fromisoformat(value)
+            except ValueError:
+                raise ValueError(
+                    "Deadline annotation must be ISO YYYY-MM-DD or null"
+                ) from None
+            if parsed.isoformat() != value:
+                raise ValueError("Deadline annotation must be ISO YYYY-MM-DD or null")
+
+
 def tasks(item):
     gold, predicted = item.get("gold_tasks"), item.get("predicted_tasks")
     blank = dict(
@@ -93,6 +112,7 @@ def tasks(item):
             or entry["id"] in refs
         ):
             raise ValueError("Gold tasks need distinct nonempty IDs")
+        validate_task_fields(entry)
         refs[entry["id"]] = entry
     matched = set()
     correct = Counter()
@@ -104,6 +124,7 @@ def tasks(item):
             raise ValueError(
                 "Each predicted task needs a blinded matched_gold_id (or null)"
             )
+        validate_task_fields(entry)
         key = entry["matched_gold_id"]
         if key is not None and (not isinstance(key, str) or key not in refs):
             raise ValueError(
@@ -167,6 +188,10 @@ def score(item):
         )
     }
     correct, total = counts["correct_evidence_links"], counts["total_evidence_links"]
+    if (correct is None) != (total is None):
+        raise ValueError(
+            "Evidence correct and total counts must both be observed or null"
+        )
     if correct is not None and total is not None and correct > total:
         raise ValueError("Correct evidence count exceeds total")
     participant_id = item.get("participant_id")
@@ -325,8 +350,13 @@ def aggregate(rows):
         "failed_runs": sum(r["failed"] is True for r in rows),
         "known_run_outcomes": sum(r["failed"] is not None for r in rows),
     }
+    quality_rows = [r for r in rows if r["failed"] is not True]
+    result["quality_eligible_rows"] = len(quality_rows)
     for metric in MACRO:
-        values = [r[metric] for r in rows if r[metric] is not None]
+        scope = (
+            rows if metric in ("processing_seconds", "peak_memory_mb") else quality_rows
+        )
+        values = [r[metric] for r in scope if r[metric] is not None]
         result[metric + "_macro"] = ratio(sum(values), len(values))
         result[metric + "_n"] = len(values)
     for numerator, denominator, name in (
@@ -337,12 +367,14 @@ def aggregate(rows):
         ("correct_evidence_links", "total_evidence_links", "evidence_correctness"),
     ):
         subset = [
-            r for r in rows if r[numerator] is not None and r[denominator] is not None
+            r
+            for r in quality_rows
+            if r[numerator] is not None and r[denominator] is not None
         ]
         result[name + "_micro"] = ratio(
             sum(r[numerator] for r in subset), sum(r[denominator] for r in subset)
         )
-    task_rows = [r for r in rows if r["tp"] is not None]
+    task_rows = [r for r in quality_rows if r["tp"] is not None]
     tp, fp, fn = (sum(r[key] for r in task_rows) for key in ("tp", "fp", "fn"))
     result.update(
         task_precision_micro=ratio(tp, tp + fp),
@@ -357,12 +389,12 @@ def aggregate(rows):
         "invented_assignee",
         "invented_deadline",
     ):
-        values = [r[key] for r in rows if r[key] is not None]
+        values = [r[key] for r in quality_rows if r[key] is not None]
         result[key + "_sum"] = sum(values) if values else None
         result[key + "_n"] = len(values)
     paired = [
         r
-        for r in rows
+        for r in quality_rows
         if r["manual_minutes"] is not None
         and r["assisted_minutes"] is not None
         and r["participant_id"]
@@ -380,8 +412,21 @@ def aggregate(rows):
 def summarize(observations, complete=False):
     coverage = validate(observations, complete)
     rows = [score(item) for item in observations]
+    measured = any(
+        any(
+            row[k] is not None
+            for k in (
+                *MACRO,
+                "failed",
+                "supported_claims",
+                "unsupported_claims",
+                "omitted_important_facts",
+            )
+        )
+        for row in rows
+    )
     summary = {
-        "status": "observed" if rows else "pending",
+        "status": "observed" if measured else "pending",
         "coverage": coverage,
         "observation_rows": len(rows),
         "groups": {},
@@ -398,6 +443,23 @@ def summarize(observations, complete=False):
                     and (r["approach"] or "asr_only") == approach
                 ]
                 summary["groups"][f"{split}/{lang}/{approach}"] = aggregate(subset)
+    # Also stratify lecture/meeting (not only language/approach).
+    summary["groups_by_kind"] = {
+        f"{split}/{lang}/{kind}/{approach}": aggregate(
+            [
+                row
+                for row in rows
+                if row["split"] == split
+                and row["language"] == lang
+                and row["kind"] == kind
+                and (row["approach"] or "asr_only") == approach
+            ]
+        )
+        for split in SPLITS
+        for lang in LANGUAGES
+        for kind in KINDS
+        for approach in ("direct", "fact_first", "asr_only")
+    }
     pairs = defaultdict(dict)
     for row in rows:
         pairs[row["recording_id"]][row["approach"]] = row
@@ -418,14 +480,22 @@ def summarize(observations, complete=False):
             values = [
                 p["fact_first"][metric] - p["direct"][metric]
                 for p in matched
-                if p["fact_first"][metric] is not None
+                if p["fact_first"]["failed"] is not True
+                and p["direct"]["failed"] is not True
+                and p["fact_first"][metric] is not None
                 and p["direct"][metric] is not None
             ]
             deltas[metric] = {
                 "paired_n": len(values),
                 "fact_first_minus_direct_mean": ratio(sum(values), len(values)),
             }
-        summary["paired_comparison"][split] = {"pairs": len(matched), "deltas": deltas}
+        summary["paired_comparison"][split] = {
+            "pairs": len(matched),
+            "pairs_with_failure": sum(
+                any(row["failed"] is True for row in p.values()) for p in matched
+            ),
+            "deltas": deltas,
+        }
     return rows, summary
 
 
@@ -438,10 +508,9 @@ def main():
     parser.add_argument("--require-complete-corpus", action="store_true")
     args = parser.parse_args()
     try:
-        rows, summary = summarize(
-            json.loads(args.annotations.read_text(encoding="utf-8")),
-            args.require_complete_corpus,
-        )
+        data = json.loads(args.annotations.read_text(encoding="utf-8"))
+        observations = data.get("observations") if isinstance(data, dict) else data
+        rows, summary = summarize(observations, args.require_complete_corpus)
     except (ValueError, KeyError, TypeError) as exc:
         raise SystemExit(f"Evaluation rejected: {exc}") from None
     args.output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -450,7 +519,7 @@ def main():
     )
     if csv_path.exists() or json_path.exists():
         raise SystemExit("Output prefix already exists; use a fresh private path.")
-    if rows:
+    if rows and summary["status"] == "observed":
         with os.fdopen(
             os.open(csv_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600),
             "w",
@@ -459,7 +528,18 @@ def main():
         ) as fp:
             writer = csv.DictWriter(fp, rows[0].keys())
             writer.writeheader()
-            writer.writerows(rows)
+            writer.writerows(
+                {
+                    key: (
+                        "'" + val
+                        if isinstance(val, str)
+                        and val.lstrip().startswith(("=", "+", "-", "@"))
+                        else val
+                    )
+                    for key, val in row.items()
+                }
+                for row in rows
+            )
     with os.fdopen(
         os.open(json_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600),
         "w",
@@ -467,8 +547,8 @@ def main():
     ) as fp:
         json.dump(summary, fp, indent=2, ensure_ascii=False)
         fp.write("\n")
-    if not rows:
-        print("Evaluation pending: no observations. No CSV created.")
+    if summary["status"] == "pending":
+        print("Evaluation pending: no measured observations. No CSV created.")
     else:
         print(
             f"Scored {len(rows)} annotated observations; planned corpus complete: {summary['coverage']['balanced_planned_corpus']}"

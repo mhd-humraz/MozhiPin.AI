@@ -29,7 +29,7 @@ export function ClaimCard({
   }
   const main = t?.title || o.content;
   return (
-    <article className="claim">
+    <article className="claim" data-output-id={o.id}>
       <div className="claimStatus">
         <span className={"badge " + (approved ? "" : "waiting")}>
           {o.approval === "pending" ? "Pending review" : o.approval}
@@ -55,7 +55,19 @@ export function ClaimCard({
       )}
       <div className="flex gap-2 flex-wrap">
         {o.sources.map((s) => (
-          <button className="sourceChip" key={s.id} onClick={() => show(s)}>
+          <button
+            className="sourceChip"
+            key={s.id}
+            data-source-id={s.id}
+            aria-label={
+              "Play source at " +
+              clock(s.start_ms) +
+              (s.start_ms % 1000
+                ? "." + String(s.start_ms % 1000).padStart(3, "0")
+                : "")
+            }
+            onClick={() => show(s)}
+          >
             <Play size={12} />
             {clock(s.start_ms)}
             {s.start_ms % 1000

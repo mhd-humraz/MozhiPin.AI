@@ -62,10 +62,12 @@ export function ReviewPanel({
       if (n === request.current && data.outputs) {
         setR(data);
         setError("");
+        return true;
       }
     } catch (e) {
       if (n === request.current) setError(describe(e));
     }
+    return false;
   }
   const job = r?.history[0],
     working = job?.state === "queued" || job?.state === "running";
@@ -85,7 +87,15 @@ export function ReviewPanel({
     setError("");
     try {
       await work();
-      if (refresh) await load();
+      if (refresh && !(await load())) {
+        // A write may have succeeded even when fetching refreshed state failed.
+        // Hide obsolete approvals rather than imply the old edition is current.
+        setR(undefined);
+        setError(
+          "Change submitted. Refresh the review to verify the current state.",
+        );
+        return false;
+      }
       return true;
     } catch (e) {
       setError(describe(e));

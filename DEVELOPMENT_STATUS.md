@@ -41,3 +41,7 @@ This historical Phase 3 report is preserved. Phase 5 reliability/security
 follow-up is documented in [Phase 5](docs/phase-5-progress.md). Current AI
 quality rules, reproducible evaluation protocol and regression evidence are
 in [Phase 6](docs/phase-6-progress.md). Release acceptance remains incomplete.
+
+## Phase 7 (2026-12-31)
+
+[UI and browser acceptance checkpoint](docs/phase-7-progress.md) records the current development branch, actual workspace tests and citation-seek measurements. Native MV3 and live model/corpus acceptance remain pending.

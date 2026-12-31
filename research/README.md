@@ -158,3 +158,84 @@ no CSV or quality chart is generated. This is the observed state at the
 Phase 6 checkpoint. No accuracy, participant count or real-time factor is
 asserted without measured data. The synthetic regression tests verify software
 behavior, not language/model quality.
+
+## Phase 6 follow-up — offline audio, participant study and charts
+
+Use the installed project venv, locally configured multilingual Whisper model,
+and private data. Stop the inference worker and other model jobs during each
+benchmark. No app database is needed for the offline ASR command, but use a
+configured application environment (the extension ID is required by settings).
+No network model download is performed. To generate plots, install the optional
+research plotting dependency (`python -m pip install 'matplotlib>=3.8,<4'`).
+
+### Actual ASR evaluation
+
+Create one private manifest array with the same consent, recording ID, split,
+language, mode (`kind`) and speaker-group fields described above. Add
+`audio_path` relative to the manifest's directory (or an absolute private path),
+`audio_sha256` (lowercase SHA-256 of the frozen file), and an independently
+transcribed `reference_transcript`. Declare digests for the full 60-file
+manifest; selected-split files are verified against the declaration and duplicate
+digests across splits are rejected. The entire partition is validated before
+reading the selected split. The program cannot establish that a declared ID
+represents a distinct human or that consent is authentic.
+
+```bash
+umask 077
+PYTHONPATH=backend .venv/bin/python research/evaluate_corpus.py \
+  /private/path/manifest.json --split development --confirm-consent \
+  --require-complete-corpus --output /private/path/development-asr.json
+.venv/bin/python research/evaluation_metrics.py /private/path/development-asr.json \
+  --output /private/path/development-asr-score
+```
+
+Run validation, select/freeze the model and settings, then use held_out with
+`--confirm-frozen-model`. Combine the resulting observation arrays (not the
+aggregate JSON) for a complete-corpus score. The offline runner uses the same
+media validation, PCM conversion, VAD, recognition settings, CUDA fallback and
+ordered duplicate handling as the main worker. Each clip runs in an isolated
+process; model load is cold and included in recognition time. Results record
+source and model SHA-256, package/hardware versions, actual device, stage times,
+failure type, speech-window misses and ASR process peak RSS. CPU RSS excludes
+FFmpeg child peak, system-wide memory, independently running Ollama and VRAM.
+The timer excludes browser, network, queue, summary and export; this is **not
+the SRS T10 full-workflow performance measurement**. Missing weights fail
+closed. A completely absent selected split produces a pending report without
+initializing the model.
+
+Results contain transcripts and source fingerprints, so keep the private reports
+off GitHub. Use a new output prefix; reports are exclusive 0600 files. The
+scorer now separates lecture/meeting as well as split/language/approach and
+excludes explicitly failed runs from quality aggregates while retaining failure
+counts and observed elapsed times. Annotate failed runs honestly; they are not
+perfect/no-error runs. Missing and malformed evidence/task fields are rejected.
+
+### Participant study (separate from corpus annotations)
+
+Use matched, comparable recordings of similar length and difficulty, with
+randomized/counterbalanced manual-first and AI-assisted-first order. Do not
+count software fixture cases as participants. Predefine remaining-error rubric
+and measure from the same task start/end boundaries. Store a private JSON array
+with `participant_id`, `trial_id`, `manual_recording_id`,
+`assisted_recording_id`, `consent_confirmed: true`, `order` (manual_first /
+assisted_first), `manual_minutes`, `assisted_minutes`, `manual_errors`,
+`assisted_errors` (nonnegative counts). Use null for unmeasured values. Repeat
+trials must have distinct IDs; duplicate trial IDs per person are rejected.
+The scorer averages within participant before across-participant means rather
+than overweighting people with more trials. It reports actual order counts,
+paired sample sizes, preparation times and remaining errors. This is a paired
+descriptive analysis, not a causal estimate unless the study design supports it.
+
+```bash
+.venv/bin/python research/user_study.py /private/path/trials.json \
+  --output /private/path/study-score
+.venv/bin/python research/plot_results.py /private/path/development-asr-score.json \
+  --split development --output /private/path/asr-development.png
+.venv/bin/python research/plot_results.py /private/path/study-score.json \
+  --split development --output /private/path/study.png
+```
+
+The plotter skips unobserved entries and does not produce a file for entirely
+pending data. Empty ASR, scoring, study and chart commands were actually run in
+the development environment and produced only pending private JSON, not results.
+No real consented recording, participant trial or model weights were present.

@@ -37,3 +37,9 @@ See `docs/phase-5-progress.md` for current executed test totals, environment, an
 See `docs/phase-6-progress.md` for the final executed regression results, the
 paired research tool and exact blocked native/browser/model acceptance tests.
 No human accuracy results are claimed.
+
+Phase 6 follow-up: **127 passed in 35.40 seconds** using isolated PostgreSQL, FFmpeg, fixture models and the new research-tool regressions. Empty evaluation commands returned pending; no real scores were generated. See the follow-up section in `docs/phase-6-progress.md`.
+
+## Phase 7 checkpoint (2026-12-31)
+
+127 backend tests, 21 extension tests and two opt-in actual headless Chromium workspace tests passed. 30 distinct fixture source links sought within one second (maximum 0.031950 s). The native MV3 smoke failed extension navigation. See `docs/phase-7-progress.md` for exact scope, environment and outstanding gates.

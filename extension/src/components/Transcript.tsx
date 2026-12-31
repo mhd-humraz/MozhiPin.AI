@@ -57,13 +57,18 @@ export function TranscriptPanel({
         setSelected([]);
         setError("");
         setEditing(undefined);
+        return true;
       }
     } catch (e) {
-      setError(describe(e));
+      if (sequence === request.current) setError(describe(e));
     }
+    return false;
   }
   useEffect(() => {
     void load();
+    return () => {
+      request.current++;
+    };
   }, [token, path]);
   async function save() {
     if (!doc || !editing) return;
@@ -75,8 +80,17 @@ export function TranscriptPanel({
         text: editing.text,
         speaker: editing.speaker.trim() || "Unknown",
       });
-      await load();
-      setNotice("Saved a new revision.");
+      if (await load()) {
+        setNotice("Saved a new revision.");
+      } else {
+        // PATCH succeeded, but the current UI still refers to the superseded
+        // revision. Never leave its approval controls on screen.
+        setDoc(undefined);
+        setEditing(undefined);
+        setError(
+          "Correction saved. Reload the latest revision before reviewing.",
+        );
+      }
     } catch (e) {
       setError(describe(e));
     } finally {
@@ -243,6 +257,7 @@ export function TranscriptPanel({
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={busy}
                         onClick={() => setEditing(undefined)}
                       >
                         Cancel

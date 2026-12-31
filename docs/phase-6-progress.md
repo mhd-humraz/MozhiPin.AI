@@ -77,3 +77,48 @@ or participant outcomes were computed.
   application limitations remain unless specifically resolved.
 - No release sign-off or merge to main. The development branch provides actual
   fixes and repeatable tools; external acceptance requirements remain open.
+
+## Phase 6 follow-up checkpoint (2026-12-31)
+
+**Implemented:** order ASR rows by source time and deduplicate only identical
+normalized text with at least 50% overlap of the shorter interval; preserve
+separate later repetitions. Local model metadata and recognition policy version
+are part of the durable checkpoint identity, so a changed model or earlier
+checkpoint policy causes a clean retry instead of mixed recognition results.
+This deliberately invalidates incompatible unfinished checkpoints, not saved
+transcript revisions. The local metadata identity is not a cryptographic model
+digest; the separate corpus runner hashes actual weights. Deadline rules now
+resolve day-after-tomorrow, Malayalam മറ്റന്നാൾ and explicit “in N days” relative
+to recording timezone; ambiguous alternatives/bounds remain unconfirmed.
+
+**Research:** an offline ASR corpus runner shares real media validation and
+decoding with the app; isolated cold-process measurements, source/model SHA-256,
+device, package versions, separate stage times, process peak RSS and failures.
+It validates a frozen 60-file partition, declared audio digests and consent
+before selected-split inference. Added separate repeated-trial participant
+study scorer and optional chart generator; participant means prevent
+overweighting repeated trials. Scoring validates ISO dates and complete
+evidence-count pairs, excludes explicit failures from quality aggregates,
+retains failure and timing counts, stratifies lecture vs meeting, and avoids
+CSV spreadsheet formula injection. See `research/README.md` for exact commands.
+Offline ASR time excludes upload/queue/summary/export, and does not satisfy T10.
+Actual annotation/consent truth remains a human review responsibility.
+
+**Executed:** final full pytest suite **127 passed in 35.40s**, again with real
+isolated PostgreSQL 16.2, FFmpeg, migration round trip and fixture models. The
+first targeted run had 67 passed / 1 failed (Malayalam date regex missing the
+new alternative); corrected it and reran the full suite. Added synthetic tests
+for relative dates, ordered overlap dedup, changed model metadata, actual FFmpeg
+validation/conversion with fixture recognition, missing/duplicate data, study
+aggregation, failed score exclusion, and chart behavior. `pip check` and Python
+compilation passed. The environment reported 9 available logical CPUs, Linux
+x86_64, 0 CUDA devices, Faster-Whisper 1.2.1, CTranslate2 4.9.5, matplotlib
+3.10.8; these are installed versions, not tested model weights.
+
+Actually executed the empty ASR corpus, scorer, study and chart commands.
+All three reports were pending (0600 private JSON); no CSV or chart was created.
+A chart was rendered only inside a synthetic regression test, not as a research
+result. No model weights, consented dataset or participant results are available,
+so population accuracy and user-evaluation measurements remain blocked.
+Native Chrome / real hardware acceptance and 10x10-minute SRS timings remain
+unverified. The next implementation phase addresses browser/UI acceptance.

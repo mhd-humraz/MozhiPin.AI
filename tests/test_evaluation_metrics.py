@@ -157,3 +157,54 @@ def test_aggregation_excludes_missing_and_reports_pairs():
     assert group["task_precision_macro"] is None and group["task_precision_n"] == 0
     assert group["participant_count"] is None
     assert metrics.summarize([])[1]["status"] == "pending"
+
+
+def test_failed_quality_not_counted_in_group_or_pair():
+    a = observation(
+        approach="direct",
+        model="local",
+        model_digest="hash",
+        failed=True,
+        unsupported_claims=0,
+        processing_seconds=30,
+    )
+    b = observation(
+        approach="fact_first",
+        model="local",
+        model_digest="hash",
+        failed=False,
+        unsupported_claims=1,
+        processing_seconds=20,
+    )
+    _, summary = metrics.summarize([a, b])
+    group = summary["groups"]["development/en/direct"]
+    assert group["failed_runs"] == 1 and group["unsupported_claims_sum"] is None
+    assert group["processing_seconds_macro"] == 30
+    comparison = summary["paired_comparison"]["development"]
+    assert comparison["pairs_with_failure"] == 1
+    assert comparison["deltas"]["unsupported_claims"]["paired_n"] == 0
+    assert (
+        summary["groups_by_kind"]["development/en/lecture/fact_first"][
+            "unsupported_claims_sum"
+        ]
+        == 1
+    )
+
+
+def test_invalid_annotation_fields():
+    import pytest
+
+    with pytest.raises(ValueError, match="ISO"):
+        metrics.score(
+            observation(
+                gold_tasks=[{"id": "task", "deadline": "tomorrow"}], predicted_tasks=[]
+            )
+        )
+    with pytest.raises(ValueError, match="Evidence"):
+        metrics.score(observation(correct_evidence_links=1))
+    assert (
+        metrics.summarize(
+            [observation(reference_transcript=None, predicted_transcript=None)]
+        )[1]["status"]
+        == "pending"
+    )

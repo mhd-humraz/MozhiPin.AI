@@ -7,7 +7,6 @@ from time import monotonic
 
 from ..config import settings
 from .media import FORMATS
-from .storage import media_path
 
 RATE = 16000
 
@@ -49,8 +48,17 @@ def run_decoder(args, output, check=None, timeout=180):
 
 
 def decode(media, check=None):
+    from .storage import media_path
+
+    return decode_path(
+        media_path(media.storage_key), media.format, check, settings.media
+    )
+
+
+def decode_path(path, media_format, check=None, temporary_dir=None):
+    """Shared decoder for the worker and read-only, offline research runs."""
     # Offset the container to zero, filling holes and leading audio delay with silence.
-    output = TemporaryFile(dir=settings.media)
+    output = TemporaryFile(dir=temporary_dir)
     try:
         run_decoder(
             [
@@ -62,11 +70,11 @@ def decode(media, check=None):
                 "-protocol_whitelist",
                 "file",
                 "-format_whitelist",
-                FORMATS[media.format],
+                FORMATS[media_format],
                 "-copyts",
                 "-start_at_zero",
                 "-i",
-                str(media_path(media.storage_key)),
+                str(path),
                 "-map",
                 "0:a:0",
                 "-vn",

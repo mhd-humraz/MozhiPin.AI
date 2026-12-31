@@ -16,7 +16,8 @@ import { Button } from "../components/ui/button";
 export function Details({ id, token }: { id: string; token: string }) {
   const [item, setItem] = useState<Recording>(),
     [error, setError] = useState(""),
-    [status, setStatus] = useState("");
+    [status, setStatus] = useState(""),
+    [busy, setBusy] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
   const path = "/sessions/" + id;
   useEffect(() => {
@@ -26,6 +27,7 @@ export function Details({ id, token }: { id: string; token: string }) {
     e.preventDefault();
     setError("");
     setStatus("");
+    setBusy(true);
     try {
       const retention_days = Number(new FormData(e.currentTarget).get("days"));
       const updated = await api<Recording>(path, token, "PATCH", {
@@ -35,15 +37,23 @@ export function Details({ id, token }: { id: string; token: string }) {
       setStatus("Retention updated.");
     } catch (e) {
       setError(describe(e));
+    } finally {
+      setBusy(false);
     }
   }
   async function remove() {
-    modal.current?.close();
+    if (busy) return;
+    setBusy(true);
+    setError("");
     try {
       await api(path, token, "DELETE");
+      modal.current?.close();
       change("history");
     } catch (e) {
+      modal.current?.close();
       setError(describe(e));
+    } finally {
+      setBusy(false);
     }
   }
   if (!item)
@@ -139,7 +149,9 @@ export function Details({ id, token }: { id: string; token: string }) {
                   )}
                 />
               </label>
-              <Button variant="outline">Update retention</Button>
+              <Button variant="outline" disabled={busy}>
+                Update retention
+              </Button>
             </div>
           </form>
         )}
@@ -148,25 +160,38 @@ export function Details({ id, token }: { id: string; token: string }) {
         <Button
           variant="outline"
           className="self-start danger"
+          disabled={busy}
           onClick={() => modal.current?.showModal()}
         >
           <Trash2 />
           Delete session
         </Button>
       </section>
-      <dialog ref={modal}>
+      <dialog
+        ref={modal}
+        aria-labelledby="delete-title"
+        aria-describedby="delete-description"
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+      >
         <div className="stack">
-          <h2>Delete this session?</h2>
-          <p>
+          <h2 id="delete-title">Delete this session?</h2>
+          <p id="delete-description">
             This permanently removes the recording and session details.
             Downloaded copies remain on your device.
           </p>
           <div className="flex gap-3 flex-wrap">
-            <Button variant="outline" onClick={() => modal.current?.close()}>
+            <Button
+              variant="outline"
+              autoFocus
+              disabled={busy}
+              onClick={() => modal.current?.close()}
+            >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={remove}>
-              Delete permanently
+            <Button variant="destructive" disabled={busy} onClick={remove}>
+              {busy ? "Deleting…" : "Delete permanently"}
             </Button>
           </div>
         </div>

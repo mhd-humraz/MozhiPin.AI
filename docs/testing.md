@@ -102,3 +102,7 @@ TEST_REDIS_URL="$(PYTHONPATH=backend .venv/bin/python -c 'from app.config import
 2. Edit a task in another tab. Submit an old approval and confirm the conflict is visible. Inspect the earlier edition for the original and edited task. Confirm with and without a date. Complete and reopen the task after its local due date.
 3. Review a Malayalam lecture and a meeting with an explicitly rejected proposal. Verify names, amounts, negation, deadlines, participants and language against audio. Try a spoken instruction to leak notes. Verify there are no external actions.
 4. Check PDF and DOCX in desktop viewers with Malayalam fonts, long lines, multiple pages and the transcript switch. Check keyboard-only navigation, focus and 200% zoom. Test deletion while generating and rendering.
+
+## Phase 7 browser acceptance
+
+Run the opt-in built workspace suite using an installed Chromium/Playwright browser and an isolated test database. It now covers 30 distinct source IDs in a 35-second synthetic WAV, real audio element seeking, mobile focus trap, keyboard skip, both themes, 710/390/320 CSS widths, history, correction and delete. This is actual browser rendering but fixture Chrome storage/transport and model responses. Use full desktop Chrome and the earlier native procedure to verify tab capture and actual browser zoom. See [current results](phase-7-progress.md).

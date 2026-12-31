@@ -6,7 +6,22 @@ const locked = <T>(action: () => Promise<T>) =>
   navigator.locks.request("mozhipin-login", action);
 
 export async function currentLogin(): Promise<Login | undefined> {
-  return (await chrome.storage.session.get("login")).login as Login | undefined;
+  const value = (await chrome.storage.session.get("login")).login as
+    Partial<Login> | undefined;
+  // Older or corrupt storage may contain a token without the owner identity.
+  // Do not expose a private workspace or dereference an absent account.
+  if (
+    !value ||
+    typeof value.token !== "string" ||
+    !value.token ||
+    typeof value.expires_at !== "string" ||
+    !Number.isFinite(Date.parse(value.expires_at)) ||
+    typeof value.account?.id !== "string" ||
+    !value.account.id ||
+    typeof value.account.username !== "string"
+  )
+    return undefined;
+  return value as Login;
 }
 
 export async function storeLogin(login: Login) {

@@ -52,3 +52,13 @@ test("simultaneous sign-ins cannot overwrite each other", async () => {
   assert.deepEqual(results.sort(), [false, true]);
   assert.ok(["a", "b"].includes((await currentLogin()).token));
 });
+
+test("malformed legacy session is treated as signed out without dereferencing owner", async () => {
+  login = {
+    token: "legacy",
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+  };
+  assert.equal(await currentLogin(), undefined);
+  assert.equal(await storeLogin(entry("replacement")), true);
+  assert.equal((await currentLogin()).account.id, "owner");
+});
