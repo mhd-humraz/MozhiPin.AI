@@ -128,7 +128,12 @@ def create(body: Intake, auth: Auth, db: DB, idempotency_key: UUID = Header()):
 
 @router.get("")
 def history(
-    auth: Auth, db: DB, q: str = Query("", max_length=160), mode: Mode | None = None
+    auth: Auth,
+    db: DB,
+    q: str = Query("", max_length=160),
+    mode: Mode | None = None,
+    limit: int | None = Query(default=None, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ):
     query = (
         select(Session)
@@ -139,7 +144,12 @@ def history(
         query = query.where(Session.title.icontains(q, autoescape=True))
     if mode:
         query = query.where(Session.mode == mode)
-    rows = [view(row) for row in db.scalars(query.order_by(Session.created_at.desc()))]
+    query = query.order_by(Session.created_at.desc(), Session.id.desc())
+    if limit is not None:
+        query = query.offset(offset).limit(limit)
+    elif offset:
+        query = query.offset(offset)
+    rows = [view(row) for row in db.scalars(query)]
     db.add(Audit(actor_id=auth.user_id, event="list"))
     db.commit()
     return rows
