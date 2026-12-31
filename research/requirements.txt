@@ -1,3 +1,5 @@
 faster-whisper>=1.1,<2
 llama-cpp-python>=0.3,<1
 av>=14,<17
+
+matplotlib>=3.8,<4

@@ -113,6 +113,8 @@ def process(jid, lease, media, language, checkpoint, check):
             settings.whisper_model,
             language,
             settings.whisper_hotwords,
+            "ordered-overlap-v1",
+            speech.model_identity(settings.model_dir),
         ]
         if checkpoint.get("signature") != signature:
             checkpoint = {}
@@ -139,7 +141,7 @@ def process(jid, lease, media, language, checkpoint, check):
                 )
             check()
             if batch:
-                rows.extend(batch)
+                rows = speech.merge_rows(rows, batch)
             else:
                 missed += 1
             save(

@@ -90,3 +90,48 @@ def test_language_uncertainty(
         speech.recognize(np.zeros(16000), 0, 1000, language, "cpu")[0]["uncertain"]
         is uncertain
     )
+
+
+@pytest.mark.parametrize(
+    "phrase, expected",
+    [
+        ("Send it the day after tomorrow.", "2027-01-01"),
+        ("മറ്റന്നാൾ അയക്കണം.", "2027-01-01"),
+        ("Send in 3 days.", "2027-01-02"),
+        ("Send after tomorrow.", None),
+        ("Send before the day after tomorrow.", None),
+        ("Send in 3 days or tomorrow.", None),
+    ],
+)
+def test_relative_deadlines(service, phrase, expected):
+    from datetime import UTC, datetime
+    from app.services.deadlines import deadline
+
+    raw, proposed = deadline(
+        phrase, datetime(2026, 12, 30, 12, tzinfo=UTC), "Asia/Kolkata"
+    )
+    assert raw
+    assert (proposed.isoformat() if proposed else None) == expected
+
+
+def test_overlapping_asr_dedup_and_repeated_speech(service):
+    from app.services.speech import merge_rows
+
+    def row(start, end, text):
+        return dict(start_ms=start, end_ms=end, text=text)
+
+    first = row(1000, 2000, "പരീക്ഷണം")
+    duplicate = row(1200, 2100, "പരീക്ഷണം")
+    later = row(3000, 4000, "പരീക്ഷണം")
+    other = row(500, 1300, "next")
+    assert merge_rows([first, later], [duplicate, other]) == [other, first, later]
+
+
+def test_checkpoint_model_identity_changes(service, tmp_path):
+    from app.services.speech import model_identity
+
+    weights = tmp_path / "model.bin"
+    weights.write_bytes(b"first")
+    before = model_identity(tmp_path)
+    weights.write_bytes(b"different")
+    assert model_identity(tmp_path) != before

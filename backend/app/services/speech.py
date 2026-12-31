@@ -1,6 +1,7 @@
 """Multilingual inference only. The ASR worker never loads remote code or weights."""
 
 from functools import lru_cache
+import unicodedata
 
 import numpy as np
 
@@ -36,7 +37,7 @@ def windows(audio):
                 and end - current[0] <= 28 * RATE
                 and start - current[1] <= RATE * 2
             ):
-                current = (current[0], end)
+                current = (current[0], max(current[1], end))
             else:
                 if current:
                     yield current
@@ -130,3 +131,64 @@ def recognize(samples, offset, limit, language, device):
             )
         )
     return result
+
+
+def model_identity(path):
+    """Checkpoint identity for locally changed weights/settings (not a research hash)."""
+    result = []
+    for name in (
+        "model.bin",
+        "tokenizer.json",
+        "config.json",
+        "vocabulary.json",
+        "vocabulary.txt",
+        "preprocessor_config.json",
+    ):
+        try:
+            stat = (path / name).stat()
+        except FileNotFoundError:
+            continue
+        result.append([name, stat.st_size, stat.st_mtime_ns])
+    return result
+
+
+def merge_rows(rows, batch):
+    """Discard duplicate recognitions only when the same words overlap in time.
+
+    Preserve the earlier evidence and independent repeated utterances. VAD
+    padding/adjacent windows can otherwise present the same utterance twice.
+    The stable sort also prevents timestamp regressions across windows.
+    """
+
+    def key(row):
+        return " ".join(unicodedata.normalize("NFC", row["text"]).casefold().split())
+
+    merged = []
+    active = []
+    for candidate in sorted(
+        [*rows, *batch], key=lambda row: (row["start_ms"], row["end_ms"])
+    ):
+        # Typically only one or two intervals are active, so repeated utterances
+        # anywhere else in a long recording never require a nested full scan.
+        active = [
+            (previous, text)
+            for previous, text in active
+            if previous["end_ms"] > candidate["start_ms"]
+        ]
+        normalized = key(candidate)
+        duplicate = False
+        for previous, text in active:
+            overlap = (
+                min(previous["end_ms"], candidate["end_ms"]) - candidate["start_ms"]
+            )
+            shortest = min(
+                previous["end_ms"] - previous["start_ms"],
+                candidate["end_ms"] - candidate["start_ms"],
+            )
+            if shortest > 0 and overlap * 2 >= shortest and text == normalized:
+                duplicate = True
+                break
+        if not duplicate:
+            merged.append(candidate)
+            active.append((candidate, normalized))
+    return merged
