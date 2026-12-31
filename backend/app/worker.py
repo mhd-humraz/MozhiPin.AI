@@ -14,6 +14,7 @@ from .config import settings
 from .db import Database, now
 from .models import Audit, Job, Revision, Segment
 from .services import speech
+from .services.generation import generate as generate
 from .services.audio import DecodeFailure, decode
 from .services.queue import celery, claim, end_runs, locked
 

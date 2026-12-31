@@ -1,46 +1,36 @@
-# MozhiPin AI · Phase 2
+# MozhiPin AI · Phase 3
 
-**29 December 2026 · build 0.2.0**
+**31 December 2026 · build 0.3.0 · phase-3**
 
-Phase 2 code and local integration checks are in place. The native capture check and multilingual quality gate remain open. The application offers transcript review only. It contains no generated summaries or task extraction.
+Implemented on the existing Phase 2 tree at 1606953. Baseline discovery matched the earlier GitHub tree with 104 files. Before implementation, 36 Python tests, 10 extension tests and the separate live transcription worker check passed. The SRS and Project Guide v1.0 remain the requirements baseline.
 
-## Baseline
+## Acceptance checklist
 
-Development continued from Phase 1 commit 6f5164c. All 73 source files matched the previous tree. The 25 original tests passed before changes. The original SRS and Project Guide v1.0 remain the baseline. Phase 1 had no completed native Chrome load, 200% zoom check, Ubuntu Compose deployment or consented speech evaluation. Those items remain outstanding.
-
-## Phase 2 checklist
-
-| Requirement | Observed result |
+| Area | Evidence |
 | --- | --- |
-| Explicit consent and selected audio tab | Implemented. The extension harness checks denied consent, denied capture and source changes. No microphone access. Native user gesture remains to verify. |
-| Popup closure, switching, badge, timer and meter | Implemented. The harness checks the original tab ID and meter across a simulated worker restart. Actual playback and badge timing need a desktop. |
-| Stop, Discard, source loss and recovery | Implemented. Tested deferred final data, navigation, closure, release calls, account boundaries, stale drafts and interrupted upload receipts. Native 60-minute capture is pending. |
-| Import, retention and authentication | Prior API tests pass. Source identity and interruption metadata persist. |
-| Durable background jobs | Tested a live Redis broker and Celery solo worker against PostgreSQL with Small. Observed queued, running and completed. Cancellation, stale worker writes, bounded recovery, duplicate requests, checkpoints and failure paths have isolated tests. |
-| FFmpeg and playback | Tested real video audio extraction, 16 kHz mono PCM, silence, damaged input and the original file limits. Browser playback uses a private WAV blob. |
-| Local multilingual transcription | English synthetic smoke check passed. Malayalam and mixed recordings showed serious recognition errors. Language hints, source offsets, uncertain flags, no-translation mode and simulated GPU fallback were checked. |
-| Review workspace | Simulated browser tests cover timestamp seeking, highlight, playback speed, copy, search, editing, manual labels, history and event stream fallback. |
-| Revision integrity | PostgreSQL tests cover raw and edited versions, stable source references, concurrent-edit rejection, persistence and cross-account denial. |
-| Documentation | Updated setup, configuration, API, native test procedure and raw measurements. |
+| Local model | Ollama on loopback with local tag and digest checks, JSON Schema, strict Pydantic validation, bounded context, timeouts and retries. Two model sizes evaluated on synthetic text. |
+| Facts and provenance | Source-linked extractive overview and sections, timestamps, validation and review states. Invalid references and partial evidence block approval. Selection never executes tools. |
+| Academic and meeting modes | Study prompts with linked answers, assignments and deadlines. Meeting proposals, rejections, explicit decisions and commitments remain distinct. Missing categories are omitted. |
+| Tasks | Search, session and status filters, source-backed editing, null fields, confirmation, separate approval and work status, completion, reopening and event history. Only eligible approved tasks become overdue in the session zone. |
+| Workspace | Responsive linked transcript and review panes, prior editions, private notes, manual source selection and approved export preview. |
+| Revision correction | Both deterministic and real-model tests verified 4 January 2027 becoming stale, 5 January proposed, no duplicate current task after regeneration and no superseded date in the reviewed DOCX. |
+| Export | PDF and DOCX snapshots with branding, source times, optional transcript and page numbers. Tests rejected an edit during rendering. Verified embedded Malayalam PDF font, inspected the rendered page and checked Word XML. |
+| Recovery | Interrupted worker redispatch, late result fencing, missing and invalid references, bad JSON, memory and timeout errors, zero speech and owner isolation covered. Failed generation retains the previous edition. |
 
-## Test evidence
+## Recorded test runs
 
-- [Python suite](docs/pytest.txt) — 36 passed with live PostgreSQL and FFmpeg. The packaged UI uses JSDOM and the live HTTPS API.
-- [Extension suite](docs/extension-tests.txt) — 10 passed using browser substitutes. The harness does not measure actual Chrome audio capture.
-- [Worker integration](docs/worker-test.txt) — one separate test passed with real Redis, Celery, PostgreSQL and one eSpeak NG English recording. The test launched a new worker process and read revision zero from the API.
-- [Production build](docs/extension-build.txt) — clean npm install, TypeScript and Vite passed. Alembic upgrade, downgrade, re-upgrade and metadata comparison passed.
-- [Language runs](research/README.md) — three synthetic fixtures, zero human samples. No accuracy or real-meeting performance estimate.
+- [Python](docs/pytest.txt) — 63 passed with PostgreSQL, FastAPI, FFmpeg, WeasyPrint and python-docx. Migration 0003 upgraded, rolled back and reapplied in an isolated schema. Alembic metadata comparison and pip check passed.
+- [Extension](docs/extension-tests.txt) — 10 passed. [TypeScript and Vite production build](docs/extension-build.txt) passed after npm ci.
+- [Chromium review](docs/browser-review.txt) — one opt-in test passed with the built workspace, FastAPI TestClient, fixture speech and model responses, substituted Chrome storage and test transport. Covered linked source highlighting, confirmation, approval, notes, PDF and Word downloads, 390-pixel viewport and task filtering.
+- [Worker integration](docs/worker-test.txt) — one live PostgreSQL, Redis, Celery, Whisper Small and Qwen3 0.6B workflow passed using synthetic English audio. Three existing Phase 3 cases were also rerun successfully with live Ollama on synthetic transcripts. Those three are additional runs of existing tests.
+- [Evaluation and API](docs/phase-3.md) — four artificial transcripts per model. The 0.6B model was chosen for memory headroom. Model selection omitted relevant requests and misclassified Malayalam and English evidence. Review remains mandatory.
 
-The host was Linux x86-64 with Python 3.12.16, PostgreSQL 17.12, Redis 6.2.14, Celery 5.7.0, FFmpeg 7.1.6, Faster-Whisper 1.2.1, CTranslate2 4.9.5, Node 24.24.0 and Vite 6.4.6. CTranslate2 detected no CUDA devices. CPU inference used int8 and four threads. Docker was unavailable, so the service tests used local PostgreSQL and Redis processes. The Compose file targets Redis 7 and PostgreSQL 17. YAML parsing and Bash syntax checks passed.
+## Remaining checks before release
 
-## Known limitations and remaining verification
+- Native MV3 loading was attempted. The available headless browser aborted navigation to the extension URL. The full Playwright Chromium download was blocked with HTTP 403. Run the [desktop procedure](docs/testing.md) on Ubuntu with a fresh Chrome profile, check recording, audible playback, crash recovery, keyboard navigation, a 200% zoom pass and 30 timed citation seeks.
+- The service checks used local Linux PostgreSQL and Redis processes. Docker Compose startup, the Ubuntu systemd installation and physical GPU execution need target-machine testing. The 1.7B model ran on text alone but its process was killed in the combined workflow. There was no CUDA device.
+- Test DOCX shaping and page fields in desktop Word with Noto Sans Malayalam installed. Full one-hour drafting, the SRS timing workload, language-specific recognition errors, task precision and recall, and claim support on consented human samples remain unmeasured. Do not infer real accuracy from these fixture checks.
+- Malayalam and mixed-language speech recognition from Phase 2 still needs improvement. Check the transcript first. Task rules have limited language coverage, including names, multiple commitments and ambiguous dates. They can miss or misclassify content. The reviewer can select evidence manually. Generation requires an explicit owner request after a source correction.
+- Earlier limits remain. Browser recovery depends on committed chunks, playback buffers a WAV, downloaded copies cannot be revoked, and original media, database and credentials rely on local operating-system protections.
 
-- Chromium 154.0.8024.0 exited during profile startup with a denied process singleton socket. The extension could not load in this sandbox. Run the [native checks](docs/testing.md) on Ubuntu. Measure speaker audibility, two-second track release, keyboard navigation and Malayalam glyphs at 200% zoom.
-- Small returned the wrong script for synthetic Malayalam and misrecognized Malayalam in the mixed clip. Tiny was faster on these samples and made substantial transcription errors. Evaluate additional multilingual or Malayalam-tuned models on documented, consented human recordings. A script warning is a review aid and never proves accuracy.
-- Physical GPU execution, sustained hour-long inference, the SRS ten-clip timing workload, real browser crash recovery and the 30-link seeking target remain unmeasured.
-- Audio recovery is limited to committed IndexedDB chunks. A broken final container may be unplayable. The first audio track is processed, and workspace playback buffers a complete mono WAV locally. Limit access to the OS account and keep private storage out of automatic backups.
-- Run the API and a single worker to make progress. Cancellation prevents late database commits immediately. FFmpeg or inference may finish the current operation before releasing resources. Closing the browser before a transfer is acknowledged requires reopening the preview.
-
-## Next gate
-
-Before moving to Phase 3, complete the native two-tone recording check, verify a transcript correction after a browser restart and evaluate authorized Malayalam and mixed speech. Evidence-based drafting, task review and approved exports remain future scope.
+No chatbot, speaker recognition, calendar integration or outbound task execution was added.

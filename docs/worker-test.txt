@@ -1,5 +1,8 @@
 No new upgrade operations detected.
 Observed job states ['queued', 'running', 'completed']
 Synthetic English result The database assignment is due next Monday. Please submit your report before class.
-.
-1 passed in 16.60s
+Sections ['overview', 'assignment', 'takeaway', 'task']
+1 passed in 17.22s
+
+Local Qwen3 0.6B fixture reruns
+3 passed in 17.84s

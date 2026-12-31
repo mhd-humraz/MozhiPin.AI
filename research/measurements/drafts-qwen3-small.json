@@ -1,0 +1,343 @@
+{
+  "model": "qwen3:0.6b",
+  "context": 4096,
+  "fixtures": {
+    "academic": {
+      "wall_seconds": 5.173,
+      "selections": [
+        {
+          "source": 1,
+          "kind": "concept",
+          "important": true
+        },
+        {
+          "source": 2,
+          "kind": "concept",
+          "important": true
+        }
+      ],
+      "after_rules": [
+        {
+          "section": "overview",
+          "lines": [
+            1,
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "concept",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "concept",
+          "lines": [
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "assignment",
+          "lines": [
+            3
+          ],
+          "task": null
+        },
+        {
+          "section": "deadline",
+          "lines": [
+            3
+          ],
+          "task": null
+        },
+        {
+          "section": "study",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "study",
+          "lines": [
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "takeaway",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "task",
+          "lines": [
+            3
+          ],
+          "task": {
+            "title": "Please submit the database exercise tomorrow.",
+            "description": "Please submit the database exercise tomorrow.",
+            "assignee": null,
+            "priority": null,
+            "raw_deadline": "tomorrow",
+            "proposed_date": "2026-12-30"
+          }
+        }
+      ]
+    },
+    "meeting": {
+      "wall_seconds": 1.817,
+      "selections": [
+        {
+          "source": 1,
+          "kind": "proposal",
+          "important": true
+        },
+        {
+          "source": 2,
+          "kind": "decision",
+          "important": true
+        },
+        {
+          "source": 3,
+          "kind": "proposal",
+          "important": true
+        }
+      ],
+      "after_rules": [
+        {
+          "section": "overview",
+          "lines": [
+            1,
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "proposal",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "rejected",
+          "lines": [
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "decision",
+          "lines": [
+            3
+          ],
+          "task": null
+        },
+        {
+          "section": "commitment",
+          "lines": [
+            4
+          ],
+          "task": null
+        },
+        {
+          "section": "deadline",
+          "lines": [
+            4
+          ],
+          "task": null
+        },
+        {
+          "section": "task",
+          "lines": [
+            4
+          ],
+          "task": {
+            "title": "Ravi will send the report next Friday. High priority.",
+            "description": "Ravi will send the report next Friday. High priority.",
+            "assignee": "Ravi",
+            "priority": "high",
+            "raw_deadline": "next Friday",
+            "proposed_date": "2027-01-01"
+          }
+        }
+      ]
+    },
+    "malayalam": {
+      "wall_seconds": 1.566,
+      "selections": [
+        {
+          "source": 1,
+          "kind": "proposal",
+          "important": true
+        },
+        {
+          "source": 2,
+          "kind": "proposal",
+          "important": true
+        }
+      ],
+      "after_rules": [
+        {
+          "section": "overview",
+          "lines": [
+            1,
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "topic",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "assignment",
+          "lines": [
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "deadline",
+          "lines": [
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "study",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "takeaway",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "task",
+          "lines": [
+            2
+          ],
+          "task": {
+            "title": "അടുത്ത തിങ്കളാഴ്ച അസൈൻമെന്റ് സമർപ്പിക്കണം.",
+            "description": "അടുത്ത തിങ്കളാഴ്ച അസൈൻമെന്റ് സമർപ്പിക്കണം.",
+            "assignee": null,
+            "priority": null,
+            "raw_deadline": "അടുത്ത തിങ്കളാഴ്ച",
+            "proposed_date": "2027-01-04"
+          }
+        }
+      ]
+    },
+    "mixed": {
+      "wall_seconds": 1.893,
+      "selections": [
+        {
+          "source": 1,
+          "kind": "proposal",
+          "important": true
+        },
+        {
+          "source": 2,
+          "kind": "assignment",
+          "important": true
+        },
+        {
+          "source": 3,
+          "kind": "proposal",
+          "important": true
+        }
+      ],
+      "after_rules": [
+        {
+          "section": "overview",
+          "lines": [
+            1,
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "topic",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "assignment",
+          "lines": [
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "deadline",
+          "lines": [
+            2
+          ],
+          "task": null
+        },
+        {
+          "section": "topic",
+          "lines": [
+            3
+          ],
+          "task": null
+        },
+        {
+          "section": "study",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "study",
+          "lines": [
+            3
+          ],
+          "task": null
+        },
+        {
+          "section": "takeaway",
+          "lines": [
+            1
+          ],
+          "task": null
+        },
+        {
+          "section": "task",
+          "lines": [
+            1,
+            2
+          ],
+          "task": {
+            "title": "Submit database normalization assignment",
+            "description": "The database assignment is on normalization. Next Monday assignment submit cheyyanam.",
+            "assignee": null,
+            "priority": null,
+            "raw_deadline": "Next Monday",
+            "proposed_date": "2027-01-04"
+          }
+        }
+      ]
+    }
+  },
+  "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+  "retries": 0
+}

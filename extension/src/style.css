@@ -810,3 +810,284 @@ dialog::backdrop,
     text-align: left;
   }
 }
+
+/* Keep playback in reach while either side of the review scrolls. */
+.reviewSplit,
+.taskGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.reviewSplit > section {
+  min-width: 0;
+  max-height: max(500px, calc(100dvh - 145px));
+  overflow: auto;
+  scroll-padding-top: 64px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+.reviewSplit .filters {
+  flex-wrap: wrap;
+}
+.reviewSplit .filters label.search,
+.reviewSplit .filters select {
+  flex: 1 1 155px;
+  max-width: 100%;
+}
+.turn.cited {
+  border-color: var(--teal);
+  background: var(--mint);
+}
+.turn.cited.speaking {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.review nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--line);
+}
+.review nav button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.review nav button:hover,
+.claimBody:hover {
+  background: var(--soft);
+}
+.review nav button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--lilac);
+}
+.review nav button:focus-visible {
+  outline-offset: -4px;
+}
+.review nav svg {
+  width: 16px;
+  height: 16px;
+}
+.reviewBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(14px, 2vw, 22px);
+  overflow-wrap: anywhere;
+}
+.reviewBody p,
+.claim p,
+.claimBody {
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.reviewBody h3,
+.taskGrid .textlink {
+  font-weight: 750;
+  font-size: 15px;
+}
+.reviewTitle,
+.claimStatus,
+.claim footer,
+.due,
+.manual summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.reviewTitle {
+  justify-content: space-between;
+}
+.reviewTitle small,
+.paper > small:first-child {
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--teal);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.claim {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  overflow-wrap: anywhere;
+}
+.reviewBody h3 + .claim,
+.taskGrid .claim {
+  margin-top: 10px;
+}
+.taskGrid .claim {
+  padding: 0;
+  border: 0;
+}
+.claim .badge {
+  text-transform: capitalize;
+}
+.claim .warn {
+  color: var(--amber);
+  font-size: 12px;
+}
+.claimBody {
+  border-radius: 6px;
+  text-align: start;
+  color: var(--ink);
+  white-space: pre-line;
+}
+.sourceChip {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--lilac);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+}
+.sourceChip:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.claim blockquote,
+.statusBox {
+  border-left: 3px solid var(--teal);
+  border-radius: 6px;
+  background: var(--mint);
+  padding: 12px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.claim blockquote small {
+  color: var(--teal);
+  margin-bottom: 6px;
+}
+.claim footer {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.slots,
+.taskFilters {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.slots {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 10px;
+}
+.due input {
+  flex: 1 1 145px;
+  margin: 0;
+}
+.reviewBody textarea,
+.claim textarea {
+  padding: 12px;
+  width: 100%;
+  margin-top: 7px;
+  resize: vertical;
+  border-radius: 9px;
+  border: 1px solid var(--input);
+  background: var(--surface);
+  font-weight: 500;
+}
+.claim summary,
+.manual summary,
+.paper summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--accent);
+}
+.manual {
+  padding: 12px;
+  border: 1px dashed var(--input);
+  border-radius: 10px;
+}
+.manual label {
+  display: block;
+  margin: 10px 0;
+}
+.manual select[multiple] {
+  height: auto;
+  padding: 5px;
+}
+.manual option {
+  padding: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.paper {
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px #17233a08;
+  padding: 22px;
+  border-top: 4px solid #14b8a6;
+  border-radius: 4px;
+}
+.paper > div,
+.paper details {
+  margin-top: 16px;
+}
+.paper b {
+  color: var(--accent);
+}
+.taskFilters {
+  grid-template-columns: 2fr 1fr 1fr;
+  align-items: center;
+}
+.taskFilters select {
+  margin-top: 0;
+}
+.taskFilters .search {
+  min-width: 0;
+}
+@media (max-width: 1180px) {
+  .review nav button {
+    flex-direction: column;
+    padding: 10px 1px;
+  }
+  .claim {
+    padding: 13px;
+  }
+}
+@media (max-width: 980px) {
+  .reviewSplit,
+  .taskGrid,
+  .taskFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reviewSplit > .transcript {
+    max-height: 50dvh;
+  }
+  .reviewSplit > .review {
+    max-height: 80dvh;
+  }
+}
+@media (max-width: 480px) {
+  .slots {
+    grid-template-columns: 1fr;
+  }
+  .reviewTitle h2 {
+    font-size: 16px;
+  }
+  .review nav button {
+    font-size: 11px;
+  }
+  .review nav {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

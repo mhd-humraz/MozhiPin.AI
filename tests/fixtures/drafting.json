@@ -1,0 +1,6 @@
+{
+  "academic": ["Normalization reduces data redundancy.", "A primary key uniquely identifies each row.", "Please submit the database exercise tomorrow."],
+  "meeting": ["Maya proposed buying 20 licenses.", "We rejected the license proposal.", "We agreed to keep the existing plan.", "Ravi will send the report next Friday. High priority."],
+  "malayalam": ["ഇന്ന് നാം ഡാറ്റാബേസ് പഠിക്കും.", "അടുത്ത തിങ്കളാഴ്ച അസൈൻമെന്റ് സമർപ്പിക്കണം."],
+  "mixed": ["The database assignment is on normalization.", "Next Monday assignment submit cheyyanam.", "The viva date is still under discussion."]
+}

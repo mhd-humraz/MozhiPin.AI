@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     redis_password: SecretStr | None = None
     redis_url: SecretStr | None = None
     whisper_model: str = Field(default="small", pattern=r"^[A-Za-z0-9_-]+$")
+    ollama_model: str = Field(
+        default="qwen3:0.6b", pattern=r"^[A-Za-z0-9_.-]+(:[A-Za-z0-9_.-]+)?$"
+    )
+    ollama_port: int = Field(default=11434, ge=1024, le=65535)
+    ollama_context: int = Field(default=4096, ge=4096, le=32768)
+    ollama_timeout: int = Field(default=180, ge=5, le=600)
+    ollama_retries: int = Field(default=1, ge=0, le=2)
     whisper_device: Literal["auto", "cpu", "cuda"] = "auto"
     whisper_hotwords: str = Field(default="", max_length=500)
 

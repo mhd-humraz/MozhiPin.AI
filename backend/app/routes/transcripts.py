@@ -2,12 +2,13 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import ConfigDict, Field
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from ..errors import Problem, missing
-from ..models import Audit, Output, Revision, Segment
+from ..models import Audit, Revision, Segment
 from ..schemas import Input
 from ..services.auth import DB, Auth
+from ..services.generation import invalidate
 from .sessions import owned
 
 router = APIRouter()
@@ -121,11 +122,7 @@ def edit(segment_id: UUID, body: Edit, auth: Auth, db: DB):
                 recognition=s.recognition,
             )
         )
-    db.execute(
-        update(Output)
-        .where(Output.revision_id == latest.id, Output.approval != "rejected")
-        .values(approval="stale")
-    )
+    invalidate(db, latest.id)
     db.add(Audit(actor_id=auth.user_id, session_id=sid, event="edit_transcript"))
     db.commit()
     return {"revision_id": revision.id, "number": revision.number}
