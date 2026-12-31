@@ -1,3 +1,4 @@
+import logging
 import time
 from datetime import timedelta
 from uuid import UUID
@@ -7,6 +8,19 @@ from sqlalchemy import delete, select
 from ..config import settings
 from ..db import Database, now
 from ..models import Audit, Login, Media, Session
+
+
+log = logging.getLogger("mozhipin.retention")
+
+
+def unlink_private(path):
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        # Keep the orphan eligible for the next sweep; never log private paths.
+        log.error("Private file cleanup failed; retry pending")
+        return False
+    return True
 
 
 def media_path(key):
@@ -26,7 +40,7 @@ def purge(db, item, event):
     db.delete(item)
     db.commit()
     if path:
-        path.unlink(missing_ok=True)
+        unlink_private(path)
 
 
 def sweep():
@@ -51,4 +65,4 @@ def sweep():
             if path.suffix == ".part" or not db.scalar(
                 select(Media.id).where(Media.storage_key == key)
             ):
-                path.unlink(missing_ok=True)
+                unlink_private(path)
