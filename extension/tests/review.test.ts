@@ -139,3 +139,69 @@ test("failed event stream falls back to authenticated job polling", async () => 
   assert.equal(result.state, "completed");
   assert.equal(attempts.length, 2);
 });
+
+test("successful correction with failed reload hides superseded review controls", async () => {
+  const { TranscriptPanel } = await import("../src/components/Transcript");
+  let patched = false;
+  const line = {
+    id: "old-segment",
+    source_id: "source",
+    start_ms: 0,
+    end_ms: 1000,
+    speaker: "Unknown",
+    text: "Old text",
+    original: "Old text",
+    uncertain: false,
+    recognition: {},
+  };
+  globalThis.fetch = async (url, opts) => {
+    if (opts.method === "PATCH") {
+      patched = true;
+      return Response.json({ number: 1 });
+    }
+    if (url.includes("/transcript")) {
+      if (patched) throw Error("disconnected");
+      return Response.json({
+        revision_id: "old-revision",
+        number: 0,
+        segments: [line],
+        history: [
+          {
+            id: "old-revision",
+            number: 0,
+            created_at: new Date().toISOString(),
+          },
+        ],
+      });
+    }
+    return Response.json({
+      outputs: [],
+      history: [],
+      current: true,
+      number: 0,
+      mode: "academic",
+    });
+  };
+  const root = createRoot(document.querySelector("main"));
+  root.render(
+    React.createElement(TranscriptPanel, {
+      token: "credential",
+      path: "/sessions/s",
+      time: 0,
+      seek: () => {},
+    }),
+  );
+  await screen.findByText("Old text");
+  click("Edit at 00:00");
+  await screen.findByLabelText("Transcript text");
+  fireEvent.change(screen.getByLabelText("Transcript text"), {
+    target: { value: "Corrected text" },
+  });
+  click("Save revision");
+  await screen.findByText(
+    "Correction saved. Reload the latest revision before reviewing.",
+  );
+  assert(!screen.queryByText("Old text"));
+  assert(!screen.queryByText("Saved a new revision."));
+  root.unmount();
+});

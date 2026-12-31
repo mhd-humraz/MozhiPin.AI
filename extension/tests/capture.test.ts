@@ -14,7 +14,7 @@ import {
 import { transfer, discardTransfer } from "../src/capture/transfer";
 let tab = { id: 31, url: "https://lecture.example/class", title: "Lecture" };
 let login = {
-  account: { id: "owner", retention_days: 30 },
+  account: { id: "owner", username: "owner", retention_days: 30 },
   token: crypto.randomUUID(),
   expires_at: new Date(Date.now() + 3599000).toISOString(),
 };
@@ -222,7 +222,10 @@ test("logout stops capture and restricts recovery to the owner", async () => {
   login = null;
   storage({ login: {} }, "session");
   assert.equal((await command("status")).data, null);
-  login = { ...user, account: { id: "other" } };
+  login = {
+    ...user,
+    account: { id: "other", username: "other", retention_days: 30 },
+  };
   assert.equal((await command("status")).data, null);
   login = user;
   const recovered = (await command("status")).data;

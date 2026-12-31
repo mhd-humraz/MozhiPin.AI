@@ -14,11 +14,11 @@ Use Bash and current desktop Chrome (minimum 116). If Docker Engine and Compose 
 sudo apt update
 sudo apt install -y git python3 python3-venv ffmpeg openssl libnss3-tools mkcert docker.io docker-compose-v2 nodejs npm curl zstd fonts-noto-core fonts-noto-extra libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 poppler-utils
 sudo systemctl enable --now docker
-git clone --branch phase-6-ai-evaluation https://github.com/mhd-humraz/MozhiPin.AI.git
+git clone --branch phase-7-ui-acceptance https://github.com/mhd-humraz/MozhiPin.AI.git
 cd MozhiPin.AI
 ```
 
-For an existing clone, run `git fetch origin` then `git switch phase-6-ai-evaluation` and `git pull --ff-only origin phase-6-ai-evaluation` instead of cloning. Install the new font, Pango, HarfBuzz, zstd and Poppler packages above. Keep the original .env, PostgreSQL volume and private media directory. Stop the previous API before upgrading.
+For an existing clone, run `git fetch origin` then `git switch phase-7-ui-acceptance` and `git pull --ff-only origin phase-7-ui-acceptance` instead of cloning. Install the new font, Pango, HarfBuzz, zstd and Poppler packages above. Keep the original .env, PostgreSQL volume and private media directory. Stop the previous API before upgrading.
 
 ### Dependencies and build
 
@@ -137,4 +137,4 @@ Health checks the API and schema. A queued job also needs Redis and the worker. 
 
 ## Checks and reference
 
-Phase 6 AI quality/evaluation work: [checkpoint](docs/phase-6-progress.md). Phase 5 checks and outstanding gates: [checkpoint report](docs/phase-5-progress.md) and [requirements matrix](REQUIREMENTS_TRACEABILITY.md). See [tests and native browser procedure](docs/testing.md), [architecture and API](docs/architecture.md), [research](research/README.md) and [development status](DEVELOPMENT_STATUS.md). The repository excludes credentials, recordings, model weights, dependency directories and extension build output.
+Phase 7 UI/browser verification: [checkpoint](docs/phase-7-progress.md). Phase 6 AI quality/evaluation work: [checkpoint](docs/phase-6-progress.md). Phase 5 checks and outstanding gates: [checkpoint report](docs/phase-5-progress.md) and [requirements matrix](REQUIREMENTS_TRACEABILITY.md). See [tests and native browser procedure](docs/testing.md), [architecture and API](docs/architecture.md), [research](research/README.md) and [development status](DEVELOPMENT_STATUS.md). The repository excludes credentials, recordings, model weights, dependency directories and extension build output.

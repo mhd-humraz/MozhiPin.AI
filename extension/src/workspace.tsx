@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
@@ -44,6 +44,10 @@ function App() {
   const [route, setRoute] = useState(location.hash.slice(1) || "dashboard"),
     [menu, setMenu] = useState(false),
     [signoutNotice, setSignoutNotice] = useState("");
+  const mainRef = useRef<HTMLElement>(null),
+    navigationRef = useRef<HTMLElement>(null),
+    menuButton = useRef<HTMLButtonElement>(null);
+  const previousRoute = useRef(route);
   const [page, id] = route.split("/");
   const name =
     nav.find((n) => n[0] === page)?.[1] ||
@@ -57,11 +61,34 @@ function App() {
       setMenu(false);
       setRoute(location.hash.slice(1) || "dashboard");
       window.scrollTo(0, 0);
-      document.querySelector("main")?.focus();
     }
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
+  useEffect(() => {
+    if (previousRoute.current !== route) {
+      previousRoute.current = route;
+      mainRef.current?.focus();
+    }
+  }, [route]);
+  useEffect(() => {
+    const mobile = matchMedia("(max-width: 900px)");
+    const closeOnDesktop = () => {
+      if (!mobile.matches) setMenu(false);
+    };
+    mobile.addEventListener("change", closeOnDesktop);
+    return () => mobile.removeEventListener("change", closeOnDesktop);
+  }, []);
+  useEffect(() => {
+    if (menu)
+      navigationRef.current
+        ?.querySelector<HTMLButtonElement>("button")
+        ?.focus();
+  }, [menu]);
+  function closeMenu(restore = true) {
+    setMenu(false);
+    if (restore) requestAnimationFrame(() => menuButton.current?.focus());
+  }
   useEffect(() => {
     document.title = (login ? name : "Sign in") + " · MozhiPin AI";
   }, [name, login]);
@@ -110,10 +137,36 @@ function App() {
     <div
       className="shell"
       onKeyDown={(e) => {
-        if (e.key === "Escape") setMenu(false);
+        if (!menu) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeMenu();
+        }
+        if (e.key === "Tab") {
+          const items = navigationRef.current?.querySelectorAll<HTMLElement>(
+            "a[href], button:not([disabled])",
+          );
+          if (!items?.length) return;
+          const first = items[0],
+            last = items[items.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }}
     >
-      <aside className={menu ? "opened" : ""}>
+      <aside
+        ref={navigationRef}
+        id="workspace-navigation"
+        className={menu ? "opened" : ""}
+        role={menu ? "dialog" : undefined}
+        aria-modal={menu ? true : undefined}
+        aria-label={menu ? "Workspace navigation" : undefined}
+      >
         <div className="flex justify-between items-center">
           <Brand />
           <Button
@@ -121,12 +174,12 @@ function App() {
             variant="ghost"
             size="icon"
             aria-label="Close menu"
-            onClick={() => setMenu(false)}
+            onClick={() => closeMenu()}
           >
             <X />
           </Button>
         </div>
-        <nav>
+        <nav aria-label="Main navigation">
           {nav.map(([key, title, Icon], i) => (
             <div key={key}>
               {(i === 0 || i === 4) && (
@@ -139,7 +192,7 @@ function App() {
                     ? "page"
                     : undefined
                 }
-                onClick={() => setMenu(false)}
+                onClick={() => menu && closeMenu(page === key)}
               >
                 <Icon />
                 {title}
@@ -148,7 +201,10 @@ function App() {
           ))}
         </nav>
         <div className="profile">
-          <a href="#account">
+          <a
+            href="#account"
+            onClick={() => menu && closeMenu(page === "account")}
+          >
             <span className="avatar">
               {user?.username.slice(0, 1).toUpperCase()}
             </span>
@@ -169,20 +225,22 @@ function App() {
         </div>
       </aside>
       {menu && (
-        <button
-          className="scrim"
-          aria-label="Dismiss menu"
-          onClick={() => setMenu(false)}
-        />
+        <div className="scrim" aria-hidden="true" onClick={() => closeMenu()} />
       )}
-      <div className="min-w-0">
+      <div className="min-w-0" inert={menu}>
+        <button className="skipLink" onClick={() => mainRef.current?.focus()}>
+          Skip to content
+        </button>
         <header>
           <Button
             variant="ghost"
             size="icon"
             className="mobile"
+            ref={menuButton}
             onClick={() => setMenu(true)}
             aria-label="Open menu"
+            aria-expanded={menu}
+            aria-controls="workspace-navigation"
           >
             <Menu />
           </Button>
@@ -196,6 +254,7 @@ function App() {
             variant="outline"
             size="icon"
             aria-label="Switch theme"
+            title="Switch between light and dark themes"
             onClick={() =>
               save({
                 theme: document.documentElement.classList.contains("dark")
@@ -209,6 +268,7 @@ function App() {
           </Button>
         </header>
         <main
+          ref={mainRef}
           tabIndex={-1}
           className={
             ["dashboard", "history", "actions", "session"].includes(page)
