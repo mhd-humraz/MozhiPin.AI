@@ -11,9 +11,10 @@ from sqlalchemy import text
 from starlette.exceptions import HTTPException
 
 from .config import settings
-from .routes import auth, processing, sessions, transcripts
+from .routes import auth, processing, sessions, transcripts, review
 from .services.auth import DB
 from .services.queue import dispatch
+from .services.generation import dispatch_drafts
 from .services.storage import sweep
 
 log = logging.getLogger("mozhipin")
@@ -32,6 +33,7 @@ async def deliveries():
     while True:
         try:
             await asyncio.to_thread(dispatch)
+            await asyncio.to_thread(dispatch_drafts)
         except Exception:
             log.warning("Delivery unavailable. Queued jobs will retry.")
         await asyncio.sleep(3)
@@ -68,6 +70,7 @@ app.include_router(auth.router, prefix=prefix)
 app.include_router(sessions.router, prefix=prefix)
 app.include_router(processing.router, prefix=prefix)
 app.include_router(transcripts.router, prefix=prefix)
+app.include_router(review.router, prefix=prefix)
 
 
 def error(request, status, code, message):

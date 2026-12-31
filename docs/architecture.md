@@ -1,4 +1,4 @@
-# Phase 2 technical notes
+# MozhiPin AI technical notes
 
 The baseline is the 29 December 2026 SRS v1.0 and Project Guide v1.0. Phase 1 implemented file intake under FR-01–03, FR-07, the saved source portion of FR-08, history under FR-21, and applicable retention and audit controls under FR-23–24.
 
@@ -49,7 +49,7 @@ A unique owner and request key protect session creation. Identical retries retur
 
 A deletion commits the cascading row removal before unlinking the source. Expired rows disappear from authorized queries immediately. Startup and 15-minute sweeps purge expired rows and reconcile orphaned source or partial files older than an hour. Keep the service running for scheduled cleanup. The database retains minimal audit metadata. The application cannot remove files the user separately downloaded.
 
-The schema contains 16 application tables. The users, logins, sessions, consent_records, media_files and audit_events tables serve Phase 1. Processing uses processing_jobs, model_runs, transcript_revisions and transcript_segments. Outputs, evidence, tasks, notes and exports are reserved for later phases. Segment offsets are checked against media duration. Both ends of an evidence link must share a revision. The revision determines the session. An output holds the approval state and its task holds work progress separately.
+The schema contains 17 application tables. The users, logins, sessions, consent_records, media_files and audit_events tables serve Phase 1. Processing uses processing_jobs, model_runs, transcript_revisions and transcript_segments. Drafts group outputs by transcript revision and edition. Evidence, actions, task events, notes and export receipts support review. Segment offsets are checked against media duration. Both ends of an evidence link must share a revision. The revision determines the session. An output holds the approval state and its task holds work progress separately.
 
 For local development Uvicorn terminates HTTPS directly. PostgreSQL and Redis run in Compose. The host-side Celery worker uses locally installed weights. The optional DATABASE_URL environment variable overrides generated connection settings for testing against another PostgreSQL instance. It must use the postgresql+psycopg dialect. Set STORAGE_DIR only to a dedicated private directory.
 
@@ -83,7 +83,7 @@ PostgreSQL owns state. API dispatch runs every three seconds. Redis transports o
 
 FFmpeg uses an anonymous temporary file for PCM. Silero VAD scans bounded blocks. Speech windows keep the original sample offsets, including skipped gaps. Faster-Whisper runs task=transcribe, preserves source times in milliseconds and never requests translation. The worker checkpoints rows after each recognized window, with an input signature for media, model name, language and vocabulary. A retry repeats decode and VAD then skips committed speech windows when settings match. A crash before a checkpoint repeats the current window. The final transaction writes revision zero and marks the job completed. Empty VAD results produce a zero-line transcript. A failed decode of detected speech has a separate message. Review partial transcripts when some windows produced no text.
 
-A revision owns its segment versions. The source_id survives edits. Session identity follows the revision foreign key and is included in API responses. Speaker identity defaults to Unknown. Approval and extraction endpoints are outside this build.
+A revision owns its segment versions. The source_id survives edits. Session identity follows the revision foreign key and is included in API responses. Speaker identity defaults to Unknown. See the [Phase 3 pipeline and review API](phase-3.md) for extraction, review, approval and export routes.
 
 ## Environment
 

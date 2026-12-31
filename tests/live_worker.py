@@ -64,6 +64,25 @@ def test_real_worker(client, auth):
         doc = client.get(path + "/transcript", headers=auth).json()
         assert doc["number"] == 0 and doc["segments"]
         print("Synthetic English result", doc["segments"][0]["text"])
+        if os.getenv("TEST_OLLAMA") == "1":
+            result = client.post(
+                path + "/regenerate",
+                headers=auth | {"Idempotency-Key": str(uuid4())},
+                json={"expected_revision": doc["revision_id"]},
+            )
+            assert result.status_code == 202, result.text
+            for _ in range(300):
+                review = client.get(path + "/review", headers=auth).json()
+                if review["history"][0]["state"] in ("ready", "failed"):
+                    break
+                time.sleep(1)
+            print("Local draft", review["history"][0])
+            assert review["draft"] and review["outputs"]
+            assert all(
+                output["approval"] == "pending" and output["sources"]
+                for output in review["outputs"]
+            )
+            print("Sections", [o["kind"] for o in review["outputs"]])
         assert client.delete(path, headers=auth).status_code == 200
     finally:
         child.terminate()

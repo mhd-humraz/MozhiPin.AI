@@ -2,9 +2,9 @@
 
 **Every insight, pinned to its source.**
 
-Phase 2 adds single-tab recording and timestamped transcript review to the Phase 1 import workspace. Run Chrome, FastAPI, PostgreSQL, Redis and one local Celery worker on the same desktop. Original media and transcripts stay on that computer. Capture requires explicit permission each time. There is no microphone capture, translation, summarization or task extraction.
+Phase 3 adds evidence-linked lecture notes, meeting minutes, action items, private notes and reviewed PDF and DOCX exports. Record a permitted tab or import media, check the transcript, generate a local draft, listen to each citation and approve only supported content. The extension never requests microphone access or initiates external actions from speech.
 
-**Validation status** — The integrated worker ran against PostgreSQL, Redis and multilingual Whisper Small. Native Chrome capture still needs desktop verification. Synthetic Malayalam and mixed-language output contained serious errors. Always check it against audio. See [development status](DEVELOPMENT_STATUS.md) and [measured results](research/README.md).
+**Validation status** — A local Whisper Small → Qwen3 0.6B job completed on synthetic English audio. Both tested language models made classification errors. The review panel uses verbatim excerpts and conservative task rules. Malayalam ASR on synthetic audio still has serious errors. Correct source text before approving claims. See [development status](DEVELOPMENT_STATUS.md), [draft measurements](docs/phase-3.md) and [speech measurements](research/README.md).
 
 ## Install on Ubuntu 24.04 LTS
 
@@ -12,13 +12,13 @@ Use Bash and current desktop Chrome (minimum 116). If Docker Engine and Compose 
 
 ```bash
 sudo apt update
-sudo apt install -y git python3 python3-venv ffmpeg openssl libnss3-tools mkcert docker.io docker-compose-v2 nodejs npm curl
+sudo apt install -y git python3 python3-venv ffmpeg openssl libnss3-tools mkcert docker.io docker-compose-v2 nodejs npm curl zstd fonts-noto-core fonts-noto-extra libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 poppler-utils
 sudo systemctl enable --now docker
-git clone https://github.com/mhd-humraz/MozhiPin.AI.git
+git clone --branch phase-3 https://github.com/mhd-humraz/MozhiPin.AI.git
 cd MozhiPin.AI
 ```
 
-For an existing Phase 1 clone, run `git pull --ff-only origin main` from the project root instead of cloning. Keep the original .env, PostgreSQL volume and private media directory. Stop the previous API before upgrading.
+For an existing clone, run `git fetch origin` then `git switch phase-3` and `git pull --ff-only origin phase-3` instead of cloning. Install the new font, Pango, HarfBuzz, zstd and Poppler packages above. Keep the original .env, PostgreSQL volume and private media directory. Stop the previous API before upgrading.
 
 ### Dependencies and build
 
@@ -43,7 +43,7 @@ Skip the tools installation if you already use Node 24 and npm 11. Repeat the PA
 .venv/bin/alembic -c backend/alembic.ini current
 ```
 
-Setup creates random credentials for new installations and adds a Redis password to a Phase 1 .env. It uses mkcert to install a development CA in your trust stores and issue an HTTPS certificate for 127.0.0.1. Keep its private key, .env and private directory out of shared storage. Restart Chrome to load trust. The database wrapper uses sudo for Docker only when needed. Migration 0002 preserves existing accounts, imports and consent records. Use a dedicated local directory and keep private data out of automatic cloud backups.
+Setup creates random credentials for new installations and adds a Redis password to a Phase 1 .env. It uses mkcert to install a development CA in your trust stores and issue an HTTPS certificate for 127.0.0.1. Keep its private key, .env and private directory out of shared storage. Restart Chrome to load trust. The database wrapper uses sudo for Docker only when needed. Migrations through 0003 preserve existing accounts, imports, transcripts and consent records. Back up your database before migrating. Phase 3 adds review editions and task edit history. Use a dedicated local directory and keep private data out of automatic cloud backups.
 
 ### Get the local model
 
@@ -52,6 +52,26 @@ Setup creates random credentials for new installations and adds a Redis password
 ```
 
 This one-time download needs Internet access. Runtime inference uses local files only. Use the multilingual weights, including tokenizer.json, config.json and model.bin. Optionally compare Tiny with `.venv/bin/hf download Systran/faster-whisper-tiny --local-dir private/models/tiny`. Change WHISPER_MODEL in .env to the installed directory name, then restart the worker. Small is the default. See [configuration](docs/architecture.md) for CPU, GPU and vocabulary settings.
+
+### Install Ollama and the draft model
+
+Install the Linux service once using the [Ollama instructions](https://docs.ollama.com/linux). The commands below configure a dedicated local-only service. The drop-in changes settings for this computer's Ollama service. If another application manages it, configure an isolated local Ollama instance instead and set OLLAMA_PORT in .env.
+
+```bash
+curl -fsSL https://ollama.com/install.sh -o /tmp/mozhipin-ollama-install.sh
+less /tmp/mozhipin-ollama-install.sh
+sh /tmp/mozhipin-ollama-install.sh
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+printf '%s\n' '[Service]' 'Environment="OLLAMA_HOST=127.0.0.1:11434"' 'Environment="OLLAMA_NO_CLOUD=1"' 'Environment="OLLAMA_FLASH_ATTENTION=1"' 'Environment="OLLAMA_KV_CACHE_TYPE=q8_0"' | sudo tee /etc/systemd/system/ollama.service.d/mozhipin.conf
+sudo systemctl daemon-reload
+sudo systemctl enable ollama
+sudo systemctl restart ollama
+ollama pull qwen3:0.6b
+ollama list
+fc-match "Noto Sans Malayalam"
+```
+
+The API and worker use defaults for missing .env keys on upgrade. Optional settings are in [.env.example](.env.example). Install `qwen3:1.7b` and set `OLLAMA_MODEL=qwen3:1.7b` only if there is enough memory. Restart the API and worker after changing configuration. Model downloads require Internet access. Use the [local-only setting](https://docs.ollama.com/faq) for inference. No API key or paid account is required. Install Noto Sans Malayalam on machines opening Word documents as well.
 
 ### Provision accounts on a new installation
 
@@ -88,6 +108,10 @@ Health checks the API and schema. A queued job also needs Redis and the worker. 
 5. Review the title, source, time and audio before choosing **Process recording**. For imported recordings select Process on the details page. Incomplete recordings require a deliberate decision to process the saved portion. Each source is limited to 60 minutes and 250 MiB. Capture stops slightly early to reserve finalization space and also stops on login expiry.
 6. Reopen session history to monitor progress. Select a timestamp or transcript text to play from that point. Search, adjust speed, edit a line or speaker and save a new revision. Compare with Original or copy the selected transcript. Correct uncertain words before relying on them.
 
+7. Open **Summary → Generate** after checking the transcript. Compare each item with the highlighted source. Approve or reject each claim separately. When Ollama is unavailable, select **Add from transcript** and choose source lines.
+8. Open **Tasks**. Check the assignee, priority and original deadline. Confirm or correct a date explicitly. Approving a task alone never confirms a date. **Action items** lets you search, filter, complete and reopen work. **Notes** stays private to your account.
+9. **Export** previews approved items. Download PDF or DOCX. Include the full transcript only if the recipient should see all recorded speech. After correcting a transcript, select **Generate** on its new revision. Inspect the prior edition in revision history. Old approvals never carry forward.
+
 ## Recovery
 
 | Symptom | Action |
@@ -95,8 +119,9 @@ Health checks the API and schema. A queued job also needs Redis and the worker. 
 | Service offline | Check the health command, local certificate and API terminal. Reopen Chrome after changing trust. |
 | Start denied | Invoke the toolbar on the intended normal webpage, confirm permission again, or use Import. |
 | Browser closed or transfer interrupted | Sign back into the same account, open the popup and choose Review recording. Retry within 24 hours. Only committed chunks can be recovered. |
+| Draft failed | Check `ollama list`, RAM, model selection and the local worker. Retry or create manual source-linked items. The transcript and previous successful edition remain available. |
 | Queued indefinitely | Check `./infra/db.sh ps` and the worker terminal. A recovered broker may take up to a minute to receive the next delivery. |
-| Worker crash | Restart the worker. An expired two-minute lease is reclaimed automatically. Retry from session details after repeated failures. |
+| Worker crash | Restart the worker. An expired transcription lease is reclaimed automatically. Retry from session details after repeated failures. |
 | Missing weights or GPU error | Install the selected multilingual directory or set WHISPER_DEVICE=cpu and restart the worker. Retry on the same session. |
 | No speech detected | Listen to the source and verify that the tab produced audio. Use a permitted recording with audible speech. |
 | Another editor saved first | Reload latest, compare the intervening edit, then save your correction against that revision. |

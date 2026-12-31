@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     func,
+    text,
 )
 from sqlalchemy import ForeignKeyConstraint as Reference
 from sqlalchemy import UniqueConstraint as Unique
@@ -157,7 +158,19 @@ class Output(Record):
     body: Mapped[str]
     version: Mapped[int]
     approval: Mapped[str]
-    __table_args__ = (Unique("revision_id", "id"), Check("version >= 1"))
+    draft_id: Mapped[UUID | None] = column(index=True)
+    validation: Mapped[str] = column(server_default="unchecked")
+    details: Mapped[dict] = column(JSONB, server_default="{}")
+    __table_args__ = (
+        Unique("revision_id", "id"),
+        Check("version >= 1"),
+        Reference(
+            ["revision_id", "draft_id"],
+            ["drafts.revision_id", "drafts.id"],
+            name="fk_output_draft",
+            ondelete="CASCADE",
+        ),
+    )
 
 
 class Evidence(Base):
@@ -199,6 +212,7 @@ class TaskEvent(Record):
     actor_id: Mapped[UUID] = link("users")
     prior_state: Mapped[str | None]
     next_state: Mapped[str]
+    changes: Mapped[dict] = column(JSONB, server_default="{}")
 
 
 class Note(Record):
@@ -277,3 +291,33 @@ class Audit(Record):
     )
     event: Mapped[str]
     outcome: Mapped[str] = column(server_default="success")
+
+
+class Draft(Record):
+    """One generation attempt group. Only a complete, current edition is editable."""
+
+    __tablename__ = "drafts"
+    revision_id: Mapped[UUID] = link("transcript_revisions")
+    request_id: Mapped[UUID]
+    edition: Mapped[int]
+    state: Mapped[str]
+    stamp: Mapped[int] = column(server_default="1")
+    model: Mapped[str]
+    parameters: Mapped[dict] = column(JSONB, server_default="{}")
+    error: Mapped[str | None]
+    lease: Mapped[UUID | None]
+    due: Mapped[datetime] = column(server_default=func.now(), index=True)
+    attempt: Mapped[int] = column(server_default="0")
+    finished_at: Mapped[datetime | None]
+    __table_args__ = (
+        Unique("revision_id", "request_id"),
+        Unique("revision_id", "edition"),
+        Unique("revision_id", "id"),
+        Check("state in ('queued','running','ready','failed','stale')"),
+        Index(
+            "one_ready_draft",
+            "revision_id",
+            unique=True,
+            postgresql_where=text("state = 'ready'"),
+        ),
+    )

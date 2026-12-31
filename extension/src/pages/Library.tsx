@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Search,
   FileAudio2,
-  ListChecks,
 } from "lucide-react";
 import { api, type Recording } from "../api/client";
 import { duration, describe, date } from "../lib/utils";
@@ -225,27 +224,6 @@ export function Library({
           </>
         )
       )}
-    </>
-  );
-}
-export function Actions() {
-  return (
-    <>
-      <Heading
-        title="Action items"
-        sub="Follow-ups from lectures and meetings."
-      />
-      <section className="panel empty">
-        <span className="tile">
-          <ListChecks />
-        </span>
-        <h2>No action items yet</h2>
-        <p>
-          Task extraction and review arrive in Phase 3. Your imported recordings
-          are available in session history.
-        </p>
-        <ArrowLink href="history">View session history</ArrowLink>
-      </section>
     </>
   );
 }

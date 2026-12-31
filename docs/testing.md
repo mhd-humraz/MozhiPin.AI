@@ -60,3 +60,45 @@ The smoke script opens the packaged popup and follows the worker's workspace lin
 | Review Malayalam at 200% zoom in both themes | Check glyphs, tab order, focus, speaker edits, copied text and horizontal overflow. Manually check language quality against authorized speech. |
 
 Record the exact browser version, hardware, observed timing and any exceptions. The full SRS timing and language-quality targets require a consented evaluation corpus.
+
+## Phase 3
+
+Install the font, Poppler, Pango and Python dependencies in the root README. Use a dedicated test database and synthetic inputs only. The normal pytest command runs the Phase 3 database and rendering suite with fixed model selections. It needs neither Ollama nor Redis. The following checks are additional, opt-in runs from the repository root. Keep the production API and Celery worker stopped.
+
+### Browser review
+
+```bash
+.venv/bin/python -m pip install playwright
+.venv/bin/python -m playwright install --with-deps chromium
+.venv/bin/python -m pytest -q tests/browser_review.py
+```
+
+Optionally set CHROMIUM to an installed Chromium executable. This opens the built workspace in Chromium, substitutes Chrome storage and routes HTTPS requests to FastAPI TestClient with a temporary PostgreSQL schema. Speech and model selections use the same deterministic fixtures as the API tests. It checks source highlighting, proposed date confirmation, approval, notes, both downloads, narrow viewport width, search and filtering. Run the native MV3 procedure separately.
+
+### Local inference and correction
+
+Start local-only Ollama and install the model as described in the README. Leave TEST_REDIS_URL unset. These three cases replace deterministic selections with real Ollama requests. Speech still comes from the fixed transcript fixtures. The meeting case deliberately fails the second run to check preservation of the previous approval.
+
+```bash
+TEST_DRAFT_MODEL=1 .venv/bin/python -m pytest -q \
+  tests/test_review.py::test_correction \
+  tests/test_review.py::test_meeting_and_failed_retry \
+  tests/test_review.py::test_malayalam_documents
+PYTHONPATH=backend OLLAMA_MODEL=qwen3:0.6b .venv/bin/python research/evaluate_drafts.py
+ollama pull qwen3:1.7b
+PYTHONPATH=backend OLLAMA_MODEL=qwen3:1.7b .venv/bin/python research/evaluate_drafts.py
+```
+
+The last two commands are optional and require more RAM. Stop unused models before running other tests. For the live broker check, follow the eSpeak NG steps above, then run the following with a dedicated Redis database 14. Ensure the worker and API have the same .env.
+
+```bash
+TEST_REDIS_URL="$(PYTHONPATH=backend .venv/bin/python -c 'from app.config import settings; print(settings.broker.rsplit("/",1)[0]+"/14")')" \
+  TEST_OLLAMA=1 WHISPER_MODEL=small .venv/bin/python -m pytest -qs tests/live_worker.py
+```
+
+### Manual release checks
+
+1. Use a recording dated 29 December 2026 in Asia/Kolkata. Approve and confirm the mixed-language example in [Phase 3](phase-3.md). Change Monday to Tuesday, check stale status in the historical revision, generate twice, confirm 5 January and check both downloads.
+2. Edit a task in another tab. Submit an old approval and confirm the conflict is visible. Inspect the earlier edition for the original and edited task. Confirm with and without a date. Complete and reopen the task after its local due date.
+3. Review a Malayalam lecture and a meeting with an explicitly rejected proposal. Verify names, amounts, negation, deadlines, participants and language against audio. Try a spoken instruction to leak notes. Verify there are no external actions.
+4. Check PDF and DOCX in desktop viewers with Malayalam fonts, long lines, multiple pages and the transcript switch. Check keyboard-only navigation, focus and 200% zoom. Test deletion while generating and rendering.

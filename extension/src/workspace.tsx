@@ -20,7 +20,8 @@ import { Brand, Connection, Offline, Skeleton } from "./components/Common";
 import { Button } from "./components/ui/button";
 import { useApp } from "./hooks/state";
 import { Login } from "./pages/Login";
-import { Library, Actions } from "./pages/Library";
+import { Actions } from "./pages/Actions";
+import { Library } from "./pages/Library";
 import { Details } from "./pages/Details";
 import { Import } from "./pages/Import";
 import { Settings } from "./pages/Settings";
@@ -85,7 +86,7 @@ function App() {
   ) : page === "session" && id && /^[a-f\d-]{36}$/.test(id) ? (
     <Details id={id} token={token} />
   ) : page === "actions" ? (
-    <Actions />
+    <Actions token={token} />
   ) : ["settings", "privacy", "account"].includes(page) ? (
     <Settings state={state} page={page} />
   ) : (
@@ -196,7 +197,9 @@ function App() {
         <main
           tabIndex={-1}
           className={
-            ["dashboard", "history", "actions"].includes(page) ? "" : "narrow"
+            ["dashboard", "history", "actions", "session"].includes(page)
+              ? ""
+              : "narrow"
           }
           key={token + route}
         >
