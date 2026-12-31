@@ -34,3 +34,10 @@ Implemented on the existing Phase 2 tree at 1606953. Baseline discovery matched 
 - Earlier limits remain. Browser recovery depends on committed chunks, playback buffers a WAV, downloaded copies cannot be revoked, and original media, database and credentials rely on local operating-system protections.
 
 No chatbot, speaker recognition, calendar integration or outbound task execution was added.
+
+## Current development checkpoint — Phase 6 (2026-12-31)
+
+This historical Phase 3 report is preserved. Phase 5 reliability/security
+follow-up is documented in [Phase 5](docs/phase-5-progress.md). Current AI
+quality rules, reproducible evaluation protocol and regression evidence are
+in [Phase 6](docs/phase-6-progress.md). Release acceptance remains incomplete.

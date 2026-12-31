@@ -31,3 +31,9 @@ For each run, record commit SHA, browser/OS/CPU/RAM/GPU, model and weights hashe
 ## Phase 5 follow-up (2026-12-31)
 
 See `docs/phase-5-progress.md` for current executed test totals, environment, and the distinction between fixture-model, actual broker, and unavailable native-browser/model acceptance tests. This supersedes the earlier Phase 4 unexecuted-test note for the current development branch only; historical logs are preserved.
+
+## Phase 6 checkpoint (2026-12-31)
+
+See `docs/phase-6-progress.md` for the final executed regression results, the
+paired research tool and exact blocked native/browser/model acceptance tests.
+No human accuracy results are claimed.
