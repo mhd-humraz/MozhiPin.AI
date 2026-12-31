@@ -43,6 +43,37 @@ def login(body: Credentials, db: DB):
     return dict(token=token, expires_at=expiry, account=profile(user))
 
 
+@router.post("/recording-window")
+def recording_window(auth: Auth, db: DB):
+    """Reserve time for a consented capture; no password or refresh credential is stored.
+
+    A bearer token cannot be extended beyond 24 hours from its original login.
+    Existing sign-out/password revocation still removes the same login row.
+    """
+    entry = db.scalar(
+        select(Login)
+        .where(Login.id == auth.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    stamp = now()
+    if not entry or entry.expires_at <= stamp:
+        raise Problem(401, "authentication", "Sign in again before recording.")
+    required = stamp + timedelta(minutes=65)
+    if entry.created_at + timedelta(hours=24) < required:
+        raise Problem(
+            409,
+            "renew_login",
+            "Your sign-in is too old for a full recording. Sign out and sign in again.",
+        )
+    if entry.expires_at < required:
+        entry.expires_at = required
+        db.add(Audit(actor_id=entry.user_id, event="recording_window"))
+    result = dict(expires_at=entry.expires_at, account=profile(entry.user))
+    db.commit()
+    return result
+
+
 @router.get("/me")
 def me(auth: Auth):
     return profile(auth.user)

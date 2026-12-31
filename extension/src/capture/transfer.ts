@@ -26,7 +26,7 @@ async function receipt(record: Draft, token: string) {
       recorded_at: time,
       time_zone: record.zone,
       consent: true,
-      confirmed_at: time,
+      confirmed_at: new Date(record.confirmed ?? record.started).toISOString(),
       notice_version: "2",
       source: "tab",
       source_host: record.host,

@@ -15,7 +15,8 @@ import {
   Moon,
   X,
 } from "lucide-react";
-import { api } from "./api/client";
+import { api, ApiError } from "./api/client";
+import { clearLogin } from "./api/session";
 import { Brand, Connection, Offline, Skeleton } from "./components/Common";
 import { Button } from "./components/ui/button";
 import { useApp } from "./hooks/state";
@@ -41,7 +42,8 @@ function App() {
   const state = useApp(),
     { login, user, online, save } = state;
   const [route, setRoute] = useState(location.hash.slice(1) || "dashboard"),
-    [menu, setMenu] = useState(false);
+    [menu, setMenu] = useState(false),
+    [signoutNotice, setSignoutNotice] = useState("");
   const [page, id] = route.split("/");
   const name =
     nav.find((n) => n[0] === page)?.[1] ||
@@ -65,13 +67,25 @@ function App() {
   }, [name, login]);
   async function logout() {
     if (!login) return;
-    const request = api("/auth/logout", login.token, "POST").catch(() => {});
-    await chrome.storage.session.remove("login");
+    const token = login.token;
+    setSignoutNotice("Signed out locally. Confirming server revocation…");
+    await clearLogin(token);
     location.hash = "dashboard";
-    await request;
+    try {
+      await api("/auth/logout", token, "POST");
+      setSignoutNotice("");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setSignoutNotice("");
+        return;
+      }
+      setSignoutNotice(
+        "Signed out locally. The service could not confirm revocation; the old token expires on the server. No credential was retained here.",
+      );
+    }
   }
   if (login === undefined) return <Skeleton />;
-  if (!login) return <Login online={online} />;
+  if (!login) return <Login online={online} notice={signoutNotice} />;
   const token = login.token;
   const content = !user ? (
     online === false ? (

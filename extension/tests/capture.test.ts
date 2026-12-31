@@ -72,7 +72,15 @@ globalThis.chrome = {
   },
   alarms: { create: async () => {}, onAlarm: register(() => {}) },
   storage: {
-    session: { get: async () => ({ login }) },
+    session: {
+      get: async () => ({ login }),
+      set: async (value) => {
+        login = value.login;
+      },
+      remove: async () => {
+        login = null;
+      },
+    },
     onChanged: register((fn) => (storage = fn)),
   },
   tabCapture: {
@@ -83,7 +91,13 @@ globalThis.chrome = {
     },
   },
 };
-globalThis.fetch = async () => Response.json(login.account);
+globalThis.fetch = async (url) =>
+  url.endsWith("/auth/recording-window")
+    ? Response.json({
+        account: login.account,
+        expires_at: new Date(Date.now() + 65 * 60000).toISOString(),
+      })
+    : Response.json(login.account);
 Object.defineProperty(navigator, "mediaDevices", {
   value: {
     getUserMedia: async (c) => {
@@ -429,4 +443,44 @@ test("discard recognizes a backend deletion fence without recreating a session",
   await discardTransfer(data, login.token);
   assert.equal(await draft("owner"), undefined);
   assert.equal((await readAudio(data)).size, 0);
+});
+
+test("near-expiry login receives full recording window; 20 simulated popup status reads and release", async () => {
+  login = { ...login, expires_at: new Date(Date.now() + 500).toISOString() };
+  const { data } = await start();
+  assert.equal(data.state, "recording");
+  assert.ok(Date.parse(login.expires_at) - Date.now() > 3600000);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  recorder.emit("longer-recording");
+  const durations = [];
+  for (let i = 0; i < 20; i++) {
+    const begin = performance.now();
+    const response = await command("status");
+    durations.push(performance.now() - begin);
+    assert.equal(response.data.state, "recording");
+  }
+  assert.ok(durations.filter((d) => d <= 2000).length >= 19);
+  const begin = performance.now();
+  const previous = stopped;
+  const result = await command("stop", { id: data.id });
+  assert.equal(stopped, previous + 1);
+  assert.ok(performance.now() - begin < 2000);
+  assert.equal(result.data.state, "ready");
+  await clearDraft(result.data);
+});
+
+test("rapid same-owner re-login stops the recording authorized by the old login", async () => {
+  const { data } = await start();
+  assert.equal(data.loginMarker, undefined);
+  recorder.emit("before logout");
+  login = {
+    ...login,
+    token: crypto.randomUUID(),
+    expires_at: new Date(Date.now() + 3600000).toISOString(),
+  };
+  storage({ login: {} }, "session");
+  const response = await command("status");
+  assert.equal(response.data.state, "incomplete");
+  assert.match(response.data.reason, /signed out/i);
+  await clearDraft(response.data);
 });

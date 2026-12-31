@@ -10,6 +10,7 @@ export type Draft = {
   mode: Mode;
   language: Language;
   started: number;
+  confirmed?: number;
   zone: string;
   days: number;
   elapsed: number;

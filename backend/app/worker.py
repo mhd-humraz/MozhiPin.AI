@@ -18,6 +18,7 @@ from .services.generation import generate as generate
 from .services.audio import DecodeFailure, decode
 from .services.queue import celery, claim, end_runs, locked
 from .services.storage import visible
+from .services.inference_slot import inference_slot
 
 log = logging.getLogger("mozhipin.worker")
 
@@ -171,6 +172,17 @@ def process(jid, lease, media, language, checkpoint, check):
 
 @celery.task(name="mozhipin.transcribe")
 def transcribe(identifier):
+    with inference_slot() as acquired:
+        if not acquired:
+            return  # Database dispatch will reissue the queued delivery.
+        try:
+            return transcribe_one(identifier)
+        finally:
+            speech.load_model.cache_clear()
+            gc.collect()
+
+
+def transcribe_one(identifier):
     jid = UUID(identifier)
     work = claim(jid)
     if not work:

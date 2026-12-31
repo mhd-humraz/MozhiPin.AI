@@ -169,9 +169,11 @@ def review(
         history=[info(d) for d in versions],
         draft=info(selected),
         outputs=review_rows(db, item, selected),
-        note=dict(version=note.version, body=note.body)
-        if note
-        else dict(version=0, body=""),
+        note=(
+            dict(version=note.version, body=note.body)
+            if note
+            else dict(version=0, body="")
+        ),
     )
     audit(db, item, "read_review")
     return response
@@ -365,7 +367,11 @@ def snapshot(db, item, body):
 @router.post("/sessions/{sid}/export")
 def export(sid: UUID, body: ExportRequest, auth: Auth, db: DB):
 
-    from fastapi import Response
+    from ..services.private_response import (
+        PrivateStreamResponse,
+        access_guard,
+        bytes_chunks,
+    )
 
     from ..models import Export, Login
     from ..services.documents import render
@@ -399,13 +405,15 @@ def export(sid: UUID, body: ExportRequest, auth: Auth, db: DB):
         if body.format == "pdf"
         else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     )
-    return Response(
-        data,
+    return PrivateStreamResponse(
+        bytes_chunks(data),
+        guard=access_guard(actor, login, sid),
         media_type=mime,
         headers={
+            "Content-Length": str(len(data)),
             "Content-Disposition": "attachment; filename=mozhipin-"
             + str(sid)
             + "."
-            + body.format
+            + body.format,
         },
     )

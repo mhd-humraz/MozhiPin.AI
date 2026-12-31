@@ -69,64 +69,85 @@ export function Library({
   const [rows, setRows] = useState<Recording[]>(),
     [error, setError] = useState("");
   const [query, setQuery] = useState(""),
-    [mode, setMode] = useState("");
+    [mode, setMode] = useState(""),
+    [page, setPage] = useState(0),
+    [hasNext, setHasNext] = useState(false);
+  const [totals, setTotals] = useState<{
+    recordings: number;
+    duration_ms: number;
+    academic: number;
+    meetings: number;
+  }>();
+  const pageSize = 25;
   useEffect(() => {
-    let active = true;
+    let active = true,
+      version = 0;
+    setRows(undefined);
+    setError("");
     function load() {
-      api<Recording[]>("/sessions", token).then(
-        (items) => {
-          if (active) {
-            setRows(items);
-            setError("");
-          }
+      const request = ++version;
+      const params = new URLSearchParams({
+        limit: String(history ? pageSize + 1 : 5),
+        offset: String(history ? page * pageSize : 0),
+      });
+      if (history && query.trim()) params.set("q", query.trim());
+      if (history && mode) params.set("mode", mode);
+      Promise.all([
+        api<Recording[]>("/sessions?" + params, token),
+        history
+          ? Promise.resolve(undefined)
+          : api<typeof totals>("/sessions/stats", token),
+      ]).then(
+        ([items, stats]) => {
+          if (!active || request !== version) return;
+          setHasNext(history && items.length > pageSize);
+          setRows(history ? items.slice(0, pageSize) : items);
+          setTotals(stats);
+          setError("");
         },
         (e) => {
-          if (active) setError(describe(e));
+          if (active && request === version) setError(describe(e));
         },
       );
     }
-    load();
+    const first = setTimeout(load, history ? 200 : 0);
     window.addEventListener("focus", load);
     const timer = setInterval(load, 60000);
     return () => {
       active = false;
+      clearTimeout(first);
       clearInterval(timer);
       window.removeEventListener("focus", load);
     };
-  }, [token]);
-  const complete = rows?.filter((r) => r.media) || [];
-  const filtered = history
-    ? rows?.filter(
-        (r) =>
-          (!mode || mode === r.mode) &&
-          r.title
-            .toLocaleLowerCase()
-            .includes(query.trim().toLocaleLowerCase()),
-      )
-    : rows?.slice(0, 5);
-  const stats = [
-    { label: "Recordings", value: complete.length, icon: AudioLines, kind: "" },
-    {
-      label: "Total duration",
-      value: duration(
-        complete.reduce((n, r) => n + (r.media?.duration_ms || 0), 0),
-      ),
-      icon: Clock3,
-      kind: "meeting",
-    },
-    {
-      label: "Academic",
-      value: complete.filter((r) => r.mode === "academic").length,
-      icon: GraduationCap,
-      kind: "blue",
-    },
-    {
-      label: "Meetings",
-      value: complete.filter((r) => r.mode === "meeting").length,
-      icon: UsersRound,
-      kind: "orange",
-    },
-  ];
+  }, [token, history, query, mode, page]);
+  const stats = totals
+    ? [
+        {
+          label: "Recordings",
+          value: totals.recordings,
+          icon: AudioLines,
+          kind: "",
+        },
+        {
+          label: "Total duration",
+          value: duration(totals.duration_ms),
+          icon: Clock3,
+          kind: "meeting",
+        },
+        {
+          label: "Academic",
+          value: totals.academic,
+          icon: GraduationCap,
+          kind: "blue",
+        },
+        {
+          label: "Meetings",
+          value: totals.meetings,
+          icon: UsersRound,
+          kind: "orange",
+        },
+      ]
+    : [];
   return (
     <>
       <Heading
@@ -170,13 +191,20 @@ export function Library({
                       placeholder="Search titles"
                       type="search"
                       value={query}
-                      onChange={(e) => setQuery(e.target.value)}
+                      maxLength={160}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setPage(0);
+                      }}
                     />
                   </label>
                   <select
                     aria-label="Filter mode"
                     value={mode}
-                    onChange={(e) => setMode(e.target.value)}
+                    onChange={(e) => {
+                      setMode(e.target.value);
+                      setPage(0);
+                    }}
                   >
                     <option value="">All modes</option>
                     <option value="academic">Academic</option>
@@ -189,9 +217,9 @@ export function Library({
                   <ArrowLink href="history">View all</ArrowLink>
                 </div>
               )}
-              {filtered?.length ? (
-                <Rows items={filtered} />
-              ) : rows.length ? (
+              {rows.length ? (
+                <Rows items={rows} />
+              ) : history && (query.trim() || mode || page > 0) ? (
                 <div className="empty">
                   <Search />
                   <h2>No matching sessions</h2>
@@ -200,6 +228,7 @@ export function Library({
                     onClick={() => {
                       setMode("");
                       setQuery("");
+                      setPage(0);
                     }}
                   >
                     Clear filters
@@ -218,6 +247,30 @@ export function Library({
                   </p>
                   <ImportLink />
                   <small>MP3, WAV, M4A, WebM or MP4</small>
+                </div>
+              )}
+              {history && (page > 0 || hasNext) && (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 p-3 border-t border-line"
+                  aria-label="History pagination"
+                >
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <span role="status">Page {page + 1}</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!hasNext}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
                 </div>
               )}
             </section>

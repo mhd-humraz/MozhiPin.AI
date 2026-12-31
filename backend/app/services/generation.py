@@ -25,6 +25,7 @@ from ..models import (
 from .drafting import batches, compose
 from .ollama import GenerationError, Ollama
 from .queue import celery
+from .inference_slot import inference_slot
 from .storage import visible
 
 
@@ -185,6 +186,12 @@ def expiry():
 
 @celery.task(name="mozhipin.generate")
 def generate(identifier):
+    with inference_slot() as acquired:
+        if acquired:
+            return generate_one(identifier)
+
+
+def generate_one(identifier):
     from .speech import load_model
 
     did = UUID(identifier)

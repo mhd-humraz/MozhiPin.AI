@@ -9,7 +9,15 @@ from sqlalchemy.dialects.postgresql import insert
 
 from ..config import settings
 from ..db import Database, now
-from ..models import Audit, Login, LoginThrottle, Media, Session, SessionRequestFence
+from ..models import (
+    Audit,
+    Export,
+    Login,
+    LoginThrottle,
+    Media,
+    Session,
+    SessionRequestFence,
+)
 
 log = logging.getLogger("mozhipin.retention")
 
@@ -76,6 +84,7 @@ def sweep():
     """Called at startup and periodically. Reconcile leftovers after interrupted commits."""
     with Database() as db:
         db.execute(delete(Login).where(Login.expires_at <= now()))
+        db.execute(delete(Export).where(Export.expires_at <= now()))
         db.execute(delete(LoginThrottle).where(LoginThrottle.expires_at <= now()))
         db.execute(
             delete(SessionRequestFence).where(SessionRequestFence.expires_at <= now())

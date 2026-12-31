@@ -6,8 +6,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import selectinload
 
@@ -18,6 +17,7 @@ from ..models import Audit, Consent, Login, Media, Session
 from ..schemas import Intake, Mode, Retention
 from ..services.auth import DB, Auth, digest
 from ..services.media import check_size, inspect_media
+from ..services.private_response import PrivateFileResponse, access_guard
 from ..services.storage import lock_request, media_path, purge, retired_request, visible
 
 router = APIRouter(prefix="/sessions")
@@ -162,6 +162,23 @@ def history(
     return rows
 
 
+@router.get("/stats")
+def stats(auth: Auth, db: DB):
+    total, duration, academic, meeting = db.execute(
+        select(
+            func.count(Media.id),
+            func.coalesce(func.sum(Media.duration_ms), 0),
+            func.count(Media.id).filter(Session.mode == "academic"),
+            func.count(Media.id).filter(Session.mode == "meeting"),
+        )
+        .join(Session, Session.id == Media.session_id)
+        .where(Session.owner_id == auth.user_id, visible(), Media.validated)
+    ).one()
+    return dict(
+        recordings=total, duration_ms=duration, academic=academic, meetings=meeting
+    )
+
+
 @router.get("/{sid}")
 def details(sid: UUID, auth: Auth, db: DB):
     item = owned(db, auth.user_id, sid)
@@ -261,8 +278,9 @@ def source(sid: UUID, auth: Auth, db: DB):
         raise missing()
     db.add(Audit(actor_id=auth.user_id, session_id=sid, event="source_read"))
     db.commit()
-    return FileResponse(
+    return PrivateFileResponse(
         path,
+        guard=access_guard(auth.user_id, auth.id, sid),
         media_type="application/octet-stream",
         filename=f"source.{item.media.format}",
     )

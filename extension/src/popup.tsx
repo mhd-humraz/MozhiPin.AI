@@ -41,11 +41,19 @@ async function command(
 function Popup() {
   const { prefs, save, user, online, login } = useApp();
   const [tab, setTab] = useState<chrome.tabs.Tab>(),
-    [current, setCurrent] = useState<Status | null>();
+    [status, setCurrent] = useState<Status | null>();
+  // An account switch immediately hides a previous owner’s private metadata.
+  const current =
+    status === undefined
+      ? undefined
+      : status && login?.account.id === status.owner
+        ? status
+        : null;
   const [error, setError] = useState(""),
     [consent, setConsent] = useState(false),
     [busy, setBusy] = useState(false);
   const live = current?.state === "recording";
+  useEffect(() => setConsent(false), [login?.token, tab?.id]);
   const permitted = !!tab?.url && /^https?:/.test(tab.url);
   useEffect(() => {
     chrome.tabs

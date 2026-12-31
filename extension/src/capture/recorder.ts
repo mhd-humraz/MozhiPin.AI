@@ -22,6 +22,7 @@ export class Recorder {
   constructor(
     public data: Draft,
     private ended: () => void,
+    private loginMarker: string,
   ) {}
   private release() {
     clearTimeout(this.timer);
@@ -131,6 +132,7 @@ export class Recorder {
     }
     return {
       ...this.data,
+      loginMarker: this.loginMarker,
       level,
       elapsed: Math.min(MAX_MS, Date.now() - this.data.started),
     };

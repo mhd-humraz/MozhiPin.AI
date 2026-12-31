@@ -329,3 +329,43 @@ def test_deleted_request_cannot_resurrect_session(client, auth, accounts):
     assert response.status_code == 201
     assert response.json()["id"] != sid
     client.delete(S + "/" + response.json()["id"], headers=other)
+
+
+def test_history_pagination_and_stats_owner_scope(client, auth, accounts, clips):
+    paths = []
+    other = sign_in(client, accounts[1])
+    for index in range(3):
+        path = create(
+            client,
+            auth,
+            title=f"Pagination sample {index}",
+            mode="meeting" if index == 2 else "academic",
+        )
+        paths.append(path)
+        assert (
+            client.put(
+                path + "/media?format=wav",
+                headers=auth,
+                content=clips("wav").read_bytes(),
+            ).status_code
+            == 200
+        )
+    other_path = create(client, other, title="Pagination private")
+    assert (
+        client.put(
+            other_path + "/media?format=wav",
+            headers=other,
+            content=clips("wav").read_bytes(),
+        ).status_code
+        == 200
+    )
+    first = client.get(S + "?q=Pagination&limit=2", headers=auth).json()
+    second = client.get(S + "?q=Pagination&limit=2&offset=2", headers=auth).json()
+    assert len(first) == 2 and len(second) == 1
+    assert {r["id"] for r in first + second} == {p.rsplit("/", 1)[1] for p in paths}
+    stats = client.get(S + "/stats", headers=auth).json()
+    assert stats == {"recordings": 3, "duration_ms": 3000, "academic": 2, "meetings": 1}
+    assert client.get(S + "/stats", headers=other).json()["recordings"] == 1
+    for p in paths:
+        client.delete(p, headers=auth)
+    client.delete(other_path, headers=other)

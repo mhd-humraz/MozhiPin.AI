@@ -14,11 +14,11 @@ Use Bash and current desktop Chrome (minimum 116). If Docker Engine and Compose 
 sudo apt update
 sudo apt install -y git python3 python3-venv ffmpeg openssl libnss3-tools mkcert docker.io docker-compose-v2 nodejs npm curl zstd fonts-noto-core fonts-noto-extra libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 poppler-utils
 sudo systemctl enable --now docker
-git clone --branch phase-3 https://github.com/mhd-humraz/MozhiPin.AI.git
+git clone --branch phase-5-core-hardening https://github.com/mhd-humraz/MozhiPin.AI.git
 cd MozhiPin.AI
 ```
 
-For an existing clone, run `git fetch origin` then `git switch phase-3` and `git pull --ff-only origin phase-3` instead of cloning. Install the new font, Pango, HarfBuzz, zstd and Poppler packages above. Keep the original .env, PostgreSQL volume and private media directory. Stop the previous API before upgrading.
+For an existing clone, run `git fetch origin` then `git switch phase-5-core-hardening` and `git pull --ff-only origin phase-5-core-hardening` instead of cloning. Install the new font, Pango, HarfBuzz, zstd and Poppler packages above. Keep the original .env, PostgreSQL volume and private media directory. Stop the previous API before upgrading.
 
 ### Dependencies and build
 
@@ -43,7 +43,7 @@ Skip the tools installation if you already use Node 24 and npm 11. Repeat the PA
 .venv/bin/alembic -c backend/alembic.ini current
 ```
 
-Setup creates random credentials for new installations and adds a Redis password to a Phase 1 .env. It uses mkcert to install a development CA in your trust stores and issue an HTTPS certificate for 127.0.0.1. Keep its private key, .env and private directory out of shared storage. Restart Chrome to load trust. The database wrapper uses sudo for Docker only when needed. Migrations through 0003 preserve existing accounts, imports, transcripts and consent records. Back up your database before migrating. Phase 3 adds review editions and task edit history. Use a dedicated local directory and keep private data out of automatic cloud backups.
+Setup creates random credentials for new installations and adds a Redis password to a Phase 1 .env. It uses mkcert to install a development CA in your trust stores and issue an HTTPS certificate for 127.0.0.1. Keep its private key, .env and private directory out of shared storage. Restart Chrome to load trust. The database wrapper uses sudo for Docker only when needed. Migrations through 0005 preserve existing accounts, imports, transcripts and consent records. Back up your database before migrating. Phase 3 adds review editions and task edit history. Use a dedicated local directory and keep private data out of automatic cloud backups.
 
 ### Get the local model
 
@@ -97,6 +97,15 @@ curl --fail https://127.0.0.1:8443/api/v1/health
 ./infra/worker.sh
 ```
 
+For independent retention on Ubuntu (after DB migration and while services are available), install a user-level systemd timer once:
+
+```bash
+bash infra/retention-service.sh install
+bash infra/retention-service.sh status
+```
+
+The timer runs every 15 minutes, including catch-up after downtime when the user manager starts. On headless systems, consult your administrator about keeping the user manager running after logout. The database and storage must remain available; a powered-off machine cannot purge data until it starts. Without systemd, run `bash infra/retention.sh` in a separately supervised process. Disable/remove the timer with `bash infra/retention-service.sh remove` if uninstalling. Retention is also swept by the running API.
+
 Health checks the API and schema. A queued job also needs Redis and the worker. Closing Chrome after the job is accepted leaves it running. To shut down, press Ctrl+C in the worker and API terminals, then run `./infra/db.sh stop`. Preserve both named volumes.
 
 ## Load and use the extension
@@ -128,4 +137,4 @@ Health checks the API and schema. A queued job also needs Redis and the worker. 
 
 ## Checks and reference
 
-See [tests and native browser procedure](docs/testing.md), [architecture and API](docs/architecture.md), [research](research/README.md) and [development status](DEVELOPMENT_STATUS.md). The repository excludes credentials, recordings, model weights, dependency directories and extension build output.
+Phase 5 checks and outstanding gates: [checkpoint report](docs/phase-5-progress.md) and [requirements matrix](REQUIREMENTS_TRACEABILITY.md). See [tests and native browser procedure](docs/testing.md), [architecture and API](docs/architecture.md), [research](research/README.md) and [development status](DEVELOPMENT_STATUS.md). The repository excludes credentials, recordings, model weights, dependency directories and extension build output.

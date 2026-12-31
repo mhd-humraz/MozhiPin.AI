@@ -63,3 +63,51 @@ def test_unknown_user_and_global_limit(client, accounts, clean_window):
         row = db.get(LoginThrottle, 1)
         row.failures = 30
     assert client.post(A, json=accounts[0]).status_code == 429
+
+
+def test_recording_window_extends_valid_login_and_cannot_revive_revoked(
+    client, accounts, clean_window
+):
+    from datetime import timedelta
+    from app.db import Database, now
+    from app.models import Login
+    from app.services.auth import digest
+    from sqlalchemy import select
+    from conftest import sign_in
+
+    headers = sign_in(client, accounts[0])
+    token = headers["Authorization"].split()[1]
+    with Database.begin() as db:
+        row = db.scalar(select(Login).where(Login.token_hash == digest(token)))
+        row.expires_at = now() + timedelta(seconds=20)
+    before = now()
+    result = client.post("/api/v1/auth/recording-window", headers=headers)
+    assert result.status_code == 200
+    from datetime import datetime
+
+    assert datetime.fromisoformat(result.json()["expires_at"]) >= before + timedelta(
+        minutes=65
+    )
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 200
+    assert (
+        client.post("/api/v1/auth/recording-window", headers=headers).status_code == 401
+    )
+
+
+def test_recording_window_absolute_cap(client, accounts, clean_window):
+    from datetime import timedelta
+    from app.db import Database, now
+    from app.models import Login
+    from app.services.auth import digest
+    from sqlalchemy import select
+    from conftest import sign_in
+
+    headers = sign_in(client, accounts[0])
+    token = headers["Authorization"].split()[1]
+    with Database.begin() as db:
+        row = db.scalar(select(Login).where(Login.token_hash == digest(token)))
+        row.created_at = now() - timedelta(hours=23, minutes=30)
+        row.expires_at = now() + timedelta(minutes=10)
+    assert (
+        client.post("/api/v1/auth/recording-window", headers=headers).status_code == 409
+    )
