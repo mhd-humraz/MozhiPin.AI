@@ -203,7 +203,14 @@ async def upload(
         raise Problem(422, "consent", "Confirm permission before uploading.")
     await run_in_threadpool(db.commit)
     if "content-length" in request.headers:
-        check_size(int(request.headers["content-length"]))
+        declared = request.headers["content-length"]
+        if not declared.isascii() or not declared.isdecimal():
+            raise Problem(422, "invalid_length", "Invalid upload content length.")
+        try:
+            declared_size = int(declared)
+        except ValueError:
+            raise Problem(422, "invalid_length", "Invalid upload content length.")
+        check_size(declared_size)
     key = uuid4()
     temp = settings.media / f"{key}.part"
     size = 0
